@@ -19,6 +19,7 @@
 | `public/board.js` | 질문 목록 공통 로직 (정렬, 실시간 수신) |
 | `Dockerfile` | node:24-alpine 이미지 |
 | `deploy/` | EC2 사용자 데이터, 재배포 스크립트 |
+| `CONTRIBUTING.md` | 이름 짓기·Git·커밋 메시지 규칙 |
 
 ## 실행
 ```bash
