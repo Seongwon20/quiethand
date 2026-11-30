@@ -11,8 +11,7 @@ REPO=$REG/quiethand
 git clone https://github.com/Seongwon20/quiethand.git /opt/quiethand
 cd /opt/quiethand
 
-aws ecr describe-repositories --repository-names quiethand --region $REGION \
-  || aws ecr create-repository --repository-name quiethand --region $REGION
+# ECR 리포지토리 quiethand는 콘솔에서 미리 생성 (EC2 역할에는 푸시/풀 권한만 있음)
 aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $REG
 
 docker build -t quiethand .
