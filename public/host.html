@@ -22,6 +22,7 @@
       </div>
       <div class="notice" id="notice">휴대폰 카메라로 QR을 찍으면 <b>바로 익명 질문</b>할 수 있어요.</div>
       <div class="key-note" id="key-note"></div>
+      <button class="demo-toggle" id="demo-toggle" aria-pressed="false">📱 청중 화면 같이 보기</button>
     </aside>
 
     <main>
@@ -97,6 +98,15 @@
         <ul class="list" id="hidden-list"></ul>
       </details>
     </main>
+
+    <!-- 시연용: 휴대폰으로 접속한 청중 화면을 옆에 작게 띄움 -->
+    <section class="phone-demo" id="phone-demo" hidden>
+      <p class="phone-label">청중 휴대폰 화면</p>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <div class="phone-screen"><iframe id="phone-frame" title="청중 화면 미리보기"></iframe></div>
+      </div>
+    </section>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -303,6 +313,18 @@
       $('st-top').textContent = top ? `👍 ${top.likes} · ${top.text.length > 24 ? top.text.slice(0, 24) + '…' : top.text}` : '-';
     }
 
+    // 시연용 휴대폰 미리보기: 켜면 같은 방의 청중 화면을 실제로 접속시켜 옆에 보여준다
+    function setDemo(on) {
+      $('demo-toggle').setAttribute('aria-pressed', String(on));
+      $('demo-toggle').textContent = on ? '📱 청중 화면 닫기' : '📱 청중 화면 같이 보기';
+      $('phone-demo').hidden = !on;
+      document.querySelector('.host').classList.toggle('with-phone', on);
+      if (on && !$('phone-frame').src) $('phone-frame').src = `/r/${code}`;
+      try { localStorage.setItem('qh-demo', on ? '1' : '0'); } catch {}
+      window.dispatchEvent(new Event('resize')); // 발표 자료 크기 다시 맞춤
+    }
+    $('demo-toggle').addEventListener('click', () => setDemo($('demo-toggle').getAttribute('aria-pressed') !== 'true'));
+
     QH.api(`/api/rooms/${code}`).then(async (room) => {
       document.title = `${room.title} · 발표자 화면`;
       $('title').textContent = room.title;
@@ -325,6 +347,7 @@
         board.socket.on('question:restore', loadHidden);
       }
       setupSlides(room, board);
+      try { if (localStorage.getItem('qh-demo') === '1') setDemo(true); } catch {}
     }).catch(() => { $('title').textContent = '없는 방이에요'; });
   </script>
 </body>
