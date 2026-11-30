@@ -32,6 +32,30 @@
       <p class="kicker" style="margin-top:20px">청중의 궁금증이 실시간으로 모이고 있어요</p>
       <h1 class="room-title" id="title">불러오는 중…</h1>
 
+      <section class="upload" id="upload" hidden>
+        <div>
+          <strong>발표 자료(PDF)를 올려 보세요</strong>
+          <p>넘기는 페이지가 청중 화면에도 그대로 따라가고, 질문에 페이지가 붙어요.</p>
+        </div>
+        <label class="btn">
+          PDF 올리기
+          <input type="file" id="pdf" accept="application/pdf" hidden>
+        </label>
+        <p class="error" id="upload-msg"></p>
+      </section>
+
+      <section class="stage" id="stage" hidden>
+        <div class="stage-canvas"><canvas id="slide"></canvas></div>
+        <div class="stage-bar">
+          <button class="nav" id="prev" aria-label="이전 페이지">‹</button>
+          <span class="page-no"><b id="page-now">1</b> / <span id="page-total">1</span></span>
+          <button class="nav" id="next" aria-label="다음 페이지">›</button>
+          <span class="stage-spacer"></span>
+          <button class="mini" id="replace">자료 바꾸기</button>
+          <button class="mini" id="fullscreen">전체 화면</button>
+        </div>
+      </section>
+
       <div class="stats">
         <div class="stat"><span>질문</span><b id="st-total">0</b></div>
         <div class="stat"><span>총 추천</span><b id="st-likes">0</b></div>
@@ -48,6 +72,7 @@
         <div class="seg" id="sort">
           <button data-sort="new" aria-pressed="true">최신순</button>
           <button data-sort="top" aria-pressed="false">추천순</button>
+          <button data-sort="page" aria-pressed="false" id="sort-page" hidden>현재 페이지</button>
         </div>
       </div>
       <ul class="list" id="list"></ul>
@@ -61,6 +86,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/slides.js"></script>
   <script src="/board.js"></script>
   <script>
     const code = location.pathname.split('/').pop().toUpperCase();
@@ -75,7 +101,7 @@
     function renderItem(q) {
       const li = document.createElement('li');
       li.className = 'q' + (q.answered ? ' answered' : '');
-      li.innerHTML = `<div class="body"><p class="text"></p><div class="meta"><span>${QH.timeAgo(q.createdAt)}</span>
+      li.innerHTML = `<div class="body"><p class="text"></p><div class="meta">${q.slide ? `<span class="page-chip">p.${q.slide}</span>` : ''}<span>${QH.timeAgo(q.createdAt)}</span>
         ${q.answered ? '<span class="badge">답변 완료</span>' : ''}</div>
         ${hostKey ? `<div class="host-actions">
           <button class="mini ok" data-act="answer">${q.answered ? '답변 취소' : '답변 완료'}</button>
@@ -107,6 +133,95 @@
       }
     }
 
+    const slides = { page: 1, total: 0, version: null, viewer: null };
+
+    function setupSlides(room, board) {
+      if (!hostKey) return;
+      pageBoard = board;
+      slides.viewer = QHSlides.createViewer($('slide'));
+      applyRoom(room, board);
+
+      $('pdf').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        $('upload-msg').textContent = '쪽수를 세는 중…';
+        try {
+          if (file.size > 30 * 1024 * 1024) throw new Error('파일은 30MB까지 올릴 수 있어요.');
+          const pages = await QHSlides.countPages(file);
+          $('upload-msg').textContent = `${pages}쪽 올리는 중…`;
+          const res = await fetch(`/api/rooms/${code}/slides?pages=${pages}`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/pdf', 'X-Host-Key': hostKey }, body: file,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || '업로드에 실패했어요.');
+          $('upload-msg').textContent = '';
+          applyRoom({ slideCount: data.slideCount, currentPage: data.currentPage, slidesVersion: data.slidesVersion }, board);
+        } catch (err) {
+          $('upload-msg').textContent = err.message;
+          $('upload').hidden = false;
+        }
+      });
+
+      $('prev').addEventListener('click', () => goTo(slides.page - 1));
+      $('next').addEventListener('click', () => goTo(slides.page + 1));
+      $('replace').addEventListener('click', () => $('pdf').click());
+      $('fullscreen').addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else $('stage').requestFullscreen();
+      });
+      document.addEventListener('fullscreenchange', () => slides.viewer.show(slides.page));
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => slides.total && slides.viewer.show(slides.page), 150);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!slides.total || e.target.closest('input, textarea, [contenteditable]')) return;
+        if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); goTo(slides.page + 1); }
+        if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); goTo(slides.page - 1); }
+      });
+
+      board.socket.on('page', ({ page }) => showPage(page, board));
+      board.socket.on('slides:ready', (data) => applyRoom(data, board));
+      board.socket.on('connect', () => QH.api(`/api/rooms/${code}`).then((r) => applyRoom(r, board)));
+    }
+
+    async function applyRoom(room, board) {
+      const has = !!room.slideCount;
+      $('upload').hidden = has;
+      $('stage').hidden = !has;
+      $('sort-page').hidden = !has;
+      if (!has) return;
+      if (room.slidesVersion !== slides.version) {
+        slides.version = room.slidesVersion;
+        try {
+          slides.total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
+        } catch (err) {
+          $('upload-msg').textContent = err.message;
+          return;
+        }
+        $('page-total').textContent = slides.total;
+      }
+      showPage(room.currentPage, board);
+    }
+
+    function showPage(page, board) {
+      slides.page = page;
+      $('page-now').textContent = page;
+      $('prev').disabled = page <= 1;
+      $('next').disabled = page >= slides.total;
+      slides.viewer.show(page);
+      board.render();
+    }
+
+    let pageBoard;
+    function goTo(page) {
+      if (page < 1 || page > slides.total || page === slides.page) return;
+      showPage(page, pageBoard);
+      QH.api(`/api/rooms/${code}/page`, { method: 'POST', body: { page }, hostKey }).catch((e) => alertNote(e.message));
+    }
+
     // 상단 요약 타일과 답변 진행률
     function renderStats(items) {
       const done = items.filter((q) => q.answered).length;
@@ -133,6 +248,7 @@
         code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
         onPresence: (n) => ($('st-people').textContent = n),
         onRender: renderStats,
+        currentPage: () => slides.page,
       });
       if (hostKey) {
         $('hidden-box').hidden = false;
@@ -140,6 +256,7 @@
         board.socket.on('question:remove', loadHidden);
         board.socket.on('question:restore', loadHidden);
       }
+      setupSlides(room, board);
     }).catch(() => { $('title').textContent = '없는 방이에요'; });
   </script>
 </body>

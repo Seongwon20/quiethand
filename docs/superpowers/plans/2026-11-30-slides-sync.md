@@ -922,7 +922,7 @@ git push
 node -e "
 const B='http://54.117.152.229';const fs=require('fs');
 (async()=>{const r=await (await fetch(B+'/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:'{\"title\":\"S3 점검\"}'})).json();
-const up=await fetch(B+'/api/rooms/'+r.code+'/slides?pages=2',{method:'PUT',headers:{'Content-Type':'application/pdf','X-Host-Key':r.hostKey},body:fs.readFileSync('C:/cloud-computing/docker-hw/Docker과제_진성원.pdf')});
+const up=await fetch(B+'/api/rooms/'+r.code+'/slides?pages=2',{method:'PUT',headers:{'Content-Type':'application/pdf','X-Host-Key':r.hostKey},body:fs.readFileSync('C:/cloud-computing/docker-hw/Docker_homework_seongwonjin.pdf')});
 console.log('upload',up.status,await up.text());
 const dl=await fetch(B+'/api/rooms/'+r.code+'/slides.pdf');console.log('download',dl.status,dl.headers.get('content-type'));})()"
 ```
