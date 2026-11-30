@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-COPY server.js ./
+COPY server.js storage.js ./
 COPY public ./public
 
 ENV PORT=3000 DB_FILE=/data/quiethand.db NODE_NO_WARNINGS=1

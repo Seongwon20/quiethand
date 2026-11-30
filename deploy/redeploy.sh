@@ -9,4 +9,7 @@ aws ecr get-login-password --region $REGION | docker login --username AWS --pass
 docker build -t quiethand . && docker tag quiethand:latest $REPO:latest && docker push $REPO:latest
 docker pull $REPO:latest
 docker rm -f quiethand || true
-docker run -d --name quiethand --restart always \n  -p 80:3000 -v /opt/quiethand-data:/data \n  -e SLIDES_BUCKET=quiethand-slides-seongwon -e AWS_REGION=ap-northeast-2 \n  $REPO:latest
+docker run -d --name quiethand --restart always \
+  -p 80:3000 -v /opt/quiethand-data:/data \
+  -e SLIDES_BUCKET=quiethand-slides-seongwon -e AWS_REGION=ap-northeast-2 \
+  $REPO:latest
