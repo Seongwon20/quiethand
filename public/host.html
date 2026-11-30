@@ -31,6 +31,18 @@
       </div>
       <p class="kicker" style="margin-top:20px">청중의 궁금증이 실시간으로 모이고 있어요</p>
       <h1 class="room-title" id="title">불러오는 중…</h1>
+
+      <div class="stats">
+        <div class="stat"><span>질문</span><b id="st-total">0</b></div>
+        <div class="stat"><span>총 추천</span><b id="st-likes">0</b></div>
+        <div class="stat"><span>접속자</span><b id="st-people">0</b></div>
+        <div class="stat"><span>답변 완료</span><b id="st-done">0</b></div>
+      </div>
+      <div class="progress">
+        <div class="progress-head"><span>답변 진행률</span><b id="st-rate">0%</b></div>
+        <div class="bar"><i id="st-bar"></i></div>
+        <div class="progress-note"><span>답변 대기 중 추천 1위</span><span id="st-top">-</span></div>
+      </div>
       <div class="toolbar">
         <span class="count" id="count"></span>
         <div class="seg" id="sort">
@@ -72,6 +84,19 @@
     }
     const alertNote = (msg) => ($('notice').textContent = msg);
 
+    // 상단 요약 타일과 답변 진행률
+    function renderStats(items) {
+      const done = items.filter((q) => q.answered).length;
+      const rate = items.length ? Math.round((done / items.length) * 100) : 0;
+      const top = items.filter((q) => !q.answered && q.likes > 0).sort((a, b) => b.likes - a.likes)[0];
+      $('st-total').textContent = items.length;
+      $('st-likes').textContent = items.reduce((sum, q) => sum + q.likes, 0);
+      $('st-done').textContent = done;
+      $('st-rate').textContent = rate + '%';
+      $('st-bar').style.width = rate + '%';
+      $('st-top').textContent = top ? `👍 ${top.likes} · ${top.text.length > 24 ? top.text.slice(0, 24) + '…' : top.text}` : '-';
+    }
+
     QH.api(`/api/rooms/${code}`).then(async (room) => {
       document.title = `${room.title} · 발표자 화면`;
       $('title').textContent = room.title;
@@ -81,7 +106,11 @@
       $('key-note').textContent = hostKey
         ? '이 브라우저는 발표자 권한이 있어요. (답변 완료·숨기기 가능)'
         : '보기 전용 화면입니다. 발표자 권한은 방을 만든 브라우저에만 있어요.';
-      QH.createBoard({ code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem });
+      QH.createBoard({
+        code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
+        onPresence: (n) => ($('st-people').textContent = n),
+        onRender: renderStats,
+      });
     }).catch(() => { $('title').textContent = '없는 방이에요'; });
   </script>
 </body>

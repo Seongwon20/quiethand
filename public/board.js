@@ -34,7 +34,7 @@
       b.createdAt - a.createdAt);
   }
 
-  function createBoard({ code, listEl, countEl, liveEl, sortEl, renderItem, onPresence }) {
+  function createBoard({ code, listEl, countEl, liveEl, sortEl, renderItem, onPresence, onRender }) {
     const state = new Map();
     let mode = localStorage.getItem('qh-sort') || 'new';
     const freshIds = new Set();
@@ -70,6 +70,7 @@
       }
       const open = items.filter((q) => !q.answered).length;
       countEl.textContent = `질문 ${items.length}개` + (items.length !== open ? ` · 답변 대기 ${open}` : '');
+      onRender && onRender(items);
     }
 
     async function load() {

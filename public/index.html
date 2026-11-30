@@ -21,27 +21,48 @@
       <p class="lead">발표 중 궁금한 점을 익명으로 바로 보내면, 👍 추천을 많이 받은 질문부터 실시간으로 정리됩니다. 로그인도, 앱 설치도 필요 없어요.</p>
     </section>
 
-    <section class="panel">
-      <div class="num">01.</div>
-      <h2>발표자이신가요?</h2>
-      <p>방을 만들면 청중이 찍을 QR 코드가 바로 나와요.</p>
-      <form id="create" class="row">
-        <input class="input" name="title" maxlength="60" placeholder="예) 클라우드컴퓨팅 프로젝트 발표" autocomplete="off">
-        <button class="btn accent">방 만들기</button>
-      </form>
-      <div class="error" id="create-err"></div>
+    <h2 class="section-title">원하시는 역할을 선택해주세요</h2>
+
+    <section class="svc">
+      <button type="button" class="svc-head" aria-expanded="false">
+        <span class="svc-text">
+          <span class="tag">발표자</span>
+          <strong>청중의 질문을 받고 싶어요</strong>
+          <span class="hashtags">#QR코드 생성 #답변 완료 표시 #질문 숨기기</span>
+        </span>
+        <span class="svc-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg>
+        </span>
+      </button>
+      <div class="svc-body">
+        <form id="create" class="row">
+          <input class="input" name="title" maxlength="60" placeholder="발표 제목 (예: 클라우드컴퓨팅 프로젝트 발표)" autocomplete="off">
+          <button class="btn accent">방 만들기</button>
+        </form>
+        <div class="error" id="create-err"></div>
+      </div>
     </section>
 
-    <section class="panel">
-      <div class="num">02.</div>
-      <h2>청중이신가요?</h2>
-      <p>QR을 찍거나, 화면에 보이는 방 코드 5자리를 입력하세요.</p>
-      <form id="join" class="row">
-        <input class="input" name="code" maxlength="5" placeholder="방 코드 5자리" autocomplete="off"
-               style="text-transform:uppercase;letter-spacing:.15em">
-        <button class="btn">입장</button>
-      </form>
-      <div class="error" id="join-err"></div>
+    <section class="svc">
+      <button type="button" class="svc-head" aria-expanded="false">
+        <span class="svc-text">
+          <span class="tag">청중</span>
+          <strong>궁금한 점을 익명으로 묻고 싶어요</strong>
+          <span class="hashtags">#로그인 없이 #익명 질문 #👍 추천</span>
+        </span>
+        <span class="svc-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg>
+        </span>
+      </button>
+      <div class="svc-body">
+        <form id="join" class="row">
+          <input class="input" name="code" maxlength="5" placeholder="방 코드 5자리" autocomplete="off"
+                 style="text-transform:uppercase;letter-spacing:.15em">
+          <button class="btn">입장</button>
+        </form>
+        <div class="error" id="join-err"></div>
+        <p class="svc-note">발표 화면의 QR을 휴대폰 카메라로 찍으면 바로 들어갈 수 있어요.</p>
+      </div>
     </section>
 
     <div class="uses">
@@ -53,6 +74,17 @@
 
   <script src="/board.js"></script>
   <script>
+    // 역할 카드: 하나를 열면 다른 하나는 닫힘
+    const cards = document.querySelectorAll('.svc');
+    cards.forEach((card) => card.querySelector('.svc-head').addEventListener('click', () => {
+      const open = !card.classList.contains('open');
+      cards.forEach((c) => { c.classList.remove('open'); c.querySelector('.svc-head').setAttribute('aria-expanded', 'false'); });
+      if (!open) return;
+      card.classList.add('open');
+      card.querySelector('.svc-head').setAttribute('aria-expanded', 'true');
+      card.querySelector('input').focus();
+    }));
+
     document.getElementById('create').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button');

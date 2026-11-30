@@ -209,3 +209,39 @@ a { color: inherit; text-decoration: none; }
   .row .btn { justify-content: center; }
   .hero { padding-top: 48px; }
 }
+
+/* 홈: 역할 선택 카드 (주세박 서비스 선택 패턴) */
+.section-title { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 8px 0 14px; }
+.svc { background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-top: 12px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(17,19,24,.04), 0 8px 24px rgba(17,19,24,.05); transition: border-color .15s; }
+.svc.open { border-color: var(--ink); }
+.svc-head { width: 100%; border: 0; background: none; cursor: pointer; text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px; }
+.svc-text { display: grid; gap: 6px; justify-items: start; }
+.svc-text strong { font-size: 18px; letter-spacing: -.02em; }
+.tag { font-size: 12px; font-weight: 700; color: var(--green-ink, #00a862); background: var(--green-soft);
+  border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; }
+.hashtags { color: var(--muted); font-size: 13px; }
+.svc-icon { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
+  display: grid; place-items: center; box-shadow: 0 4px 14px rgba(17,19,24,.06); }
+.svc-icon svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.svc.open .svc-icon { background: var(--ink); }
+.svc.open .svc-icon svg { stroke: #fff; }
+.svc-body { display: none; padding: 0 22px 18px; }
+.svc.open .svc-body { display: block; }
+.svc-note { color: var(--muted); font-size: 13px; margin: 0; }
+
+/* 발표자: 요약 타일 (대시보드 패턴) + 답변 진행률 (캘링 응답률 패턴) */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 22px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.stat span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.stat b { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.progress { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 10px; }
+.progress-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--sub); }
+.progress-head b { color: var(--green-ink, var(--green)); }
+.bar { height: 8px; border-radius: 999px; background: var(--card-2); margin: 10px 0; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--green); border-radius: inherit; transition: width .4s ease; }
+.progress-note { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.progress-note span:last-child { color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
