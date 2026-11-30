@@ -18,7 +18,7 @@ PPTX 직접 업로드(PDF로 내보내서 올림), 슬라이드 애니메이션�
 
 ### 저장소: S3
 - 버킷 `quiethand-slides-seongwon`(서울), 퍼블릭 액세스 전부 차단. 객체 키 `rooms/<방코드>/slides.pdf`.
-- EC2 역할 `EC2-ECR-Seongwon`에 인라인 정책 추가: 이 버킷의 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`만 허용.
+- EC2 역할 `EC2-ECR-Seongwon`에 인라인 정책 추가: 이 버킷 `rooms/*` 경로의 `s3:PutObject`, `s3:GetObject`만 허용 (같은 키에 덮어쓰므로 삭제 권한은 필요 없음).
 - 컨테이너에 환경변수 `SLIDES_BUCKET`, `AWS_REGION` 전달 (`deploy/*.sh` 수정).
 - 저장소 모듈 `storage.js`: `SLIDES_BUCKET`이 있으면 S3, 없으면 로컬 디스크(`data/slides/`). 로컬 개발과 테스트는 디스크를 쓴다.
 - 파일은 서버를 거쳐 오간다(업로드는 서버가 S3에 PutObject, 열람은 서버가 GetObject 스트리밍). 버킷을 공개하지 않아도 되고 S3 CORS 설정이 필요 없다.
