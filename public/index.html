@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuietHand · 익명 질문 보드</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="brand" href="/"><span class="mark">🙋</span>QuietHand</a>
+
+    <section class="hero">
+      <h1>손 드는 대신,<br><em>폰으로 조용히</em> 질문하세요.</h1>
+      <p>발표 중 궁금한 점을 익명으로 바로 보내고, 👍 추천을 받은 질문부터 실시간으로 정리됩니다. 로그인도, 앱 설치도 필요 없어요.</p>
+      <div class="uses">
+        <span class="chip">🎤 발표·PR</span><span class="chip">🎸 동아리 발표</span>
+        <span class="chip">📱 앱 시연</span><span class="chip">💼 사업 발표</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>발표자 · 질문 방 만들기</h2>
+      <form id="create" class="row">
+        <input class="input" name="title" maxlength="60" placeholder="예) 클라우드컴퓨팅 프로젝트 발표" autocomplete="off">
+        <button class="btn accent">방 만들기</button>
+      </form>
+      <div class="error" id="create-err"></div>
+    </section>
+
+    <section class="panel">
+      <h2>청중 · 코드로 입장하기</h2>
+      <form id="join" class="row">
+        <input class="input" name="code" maxlength="5" placeholder="방 코드 5자리" autocomplete="off"
+               style="text-transform:uppercase;letter-spacing:.15em">
+        <button class="btn">입장</button>
+      </form>
+      <div class="error" id="join-err"></div>
+    </section>
+  </main>
+
+  <script src="/board.js"></script>
+  <script>
+    document.getElementById('create').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      try {
+        const room = await QH.api('/api/rooms', { method: 'POST', body: { title: e.target.title.value } });
+        localStorage.setItem('qh-host-' + room.code, room.hostKey);
+        location.href = `/h/${room.code}#key=${room.hostKey}`;
+      } catch (err) {
+        document.getElementById('create-err').textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('join').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = e.target.code.value.trim().toUpperCase();
+      try {
+        await QH.api(`/api/rooms/${code}`);
+        location.href = `/r/${code}`;
+      } catch (err) {
+        document.getElementById('join-err').textContent = err.message;
+      }
+    });
+  </script>
+</body>
+</html>

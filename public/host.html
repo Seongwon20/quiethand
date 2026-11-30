@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuietHand · 발표자 화면</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="host">
+    <aside>
+      <a class="brand" href="/"><span class="mark">🙋</span>QuietHand</a>
+      <div class="qr-card" style="margin-top:18px">
+        <div class="qr" id="qr"></div>
+        <p class="big-code" id="code"></p>
+        <div class="url" id="url"></div>
+      </div>
+      <div class="notice" id="notice">휴대폰 카메라로 QR을 찍으면 바로 질문할 수 있어요.</div>
+      <div class="key-note" id="key-note"></div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <h1 class="room-title" id="title" style="margin:0">불러오는 중…</h1>
+        <span class="live off" id="live">연결 중…</span>
+      </div>
+      <div class="toolbar">
+        <span class="count" id="count"></span>
+        <div class="seg" id="sort">
+          <button data-sort="new" aria-pressed="true">최신순</button>
+          <button data-sort="top" aria-pressed="false">👍 추천순</button>
+        </div>
+      </div>
+      <ul class="list" id="list"></ul>
+    </main>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/board.js"></script>
+  <script>
+    const code = location.pathname.split('/').pop().toUpperCase();
+    const $ = (id) => document.getElementById(id);
+
+    // 방을 만든 브라우저에는 키가 저장되어 있고, 다른 기기로 옮길 땐 #key=... 링크를 쓴다
+    const hashKey = new URLSearchParams(location.hash.slice(1)).get('key');
+    if (hashKey) localStorage.setItem('qh-host-' + code, hashKey);
+    const hostKey = localStorage.getItem('qh-host-' + code);
+    history.replaceState(null, '', location.pathname);
+
+    function renderItem(q) {
+      const li = document.createElement('li');
+      li.className = 'q' + (q.answered ? ' answered' : '');
+      li.innerHTML = `<div class="body"><p class="text"></p><div class="meta"><span>${QH.timeAgo(q.createdAt)}</span>
+        ${q.answered ? '<span class="badge">답변 완료</span>' : ''}</div>
+        ${hostKey ? `<div class="host-actions">
+          <button class="mini ok" data-act="answer">${q.answered ? '↩︎ 답변 취소' : '✅ 답변 완료'}</button>
+          <button class="mini danger" data-act="hide">숨기기</button></div>` : ''}</div>
+        <div class="like static"><span class="thumb">👍</span><span>${q.likes}</span></div>`;
+      QH.escapeText(li.querySelector('.text'), q.text);
+      li.querySelector('[data-act=answer]')?.addEventListener('click', () =>
+        QH.api(`/api/questions/${q.id}/answered`, { method: 'POST', body: { answered: !q.answered }, hostKey }).catch((e) => alertNote(e.message)));
+      li.querySelector('[data-act=hide]')?.addEventListener('click', () =>
+        QH.api(`/api/questions/${q.id}/hide`, { method: 'POST', hostKey }).catch((e) => alertNote(e.message)));
+      return li;
+    }
+    const alertNote = (msg) => ($('notice').textContent = msg);
+
+    QH.api(`/api/rooms/${code}`).then(async (room) => {
+      document.title = `${room.title} · 발표자 화면`;
+      $('title').textContent = room.title;
+      $('code').textContent = room.code;
+      $('url').textContent = `${location.host}/r/${room.code}`;
+      $('qr').innerHTML = await (await fetch(`/api/rooms/${room.code}/qr.svg`)).text();
+      $('key-note').textContent = hostKey
+        ? '이 브라우저는 발표자 권한이 있어요. (답변 완료·숨기기 가능)'
+        : '보기 전용 화면입니다. 발표자 권한은 방을 만든 브라우저에만 있어요.';
+      QH.createBoard({ code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem });
+    }).catch(() => { $('title').textContent = '없는 방이에요'; });
+  </script>
+</body>
+</html>

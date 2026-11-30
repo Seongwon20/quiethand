@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QuietHand · 질문하기</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <div class="topbar">
+      <a class="brand" href="/"><span class="mark">🙋</span>QuietHand</a>
+      <span class="live off" id="live">연결 중…</span>
+    </div>
+    <h1 class="room-title" id="title">불러오는 중…</h1>
+    <div class="room-code">방 코드 <b id="code"></b> · 질문은 익명으로 올라가요</div>
+
+    <div class="toolbar">
+      <span class="count" id="count"></span>
+      <div class="seg" id="sort">
+        <button data-sort="new" aria-pressed="true">최신순</button>
+        <button data-sort="top" aria-pressed="false">👍 추천순</button>
+      </div>
+    </div>
+    <ul class="list" id="list"></ul>
+  </main>
+
+  <div class="composer">
+    <form id="ask">
+      <textarea class="input" id="text" rows="1" maxlength="300" placeholder="궁금한 점을 익명으로 보내 보세요"></textarea>
+      <button class="btn accent" id="send">보내기</button>
+    </form>
+    <div class="hint"><span>Enter 전송 · Shift+Enter 줄바꿈</span><span id="len">0/300</span></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/board.js"></script>
+  <script>
+    const code = location.pathname.split('/').pop().toUpperCase();
+    const $ = (id) => document.getElementById(id);
+    let toastTimer;
+    function toast(msg) {
+      $('toast').textContent = msg;
+      $('toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800);
+    }
+
+    function renderItem(q) {
+      const li = document.createElement('li');
+      li.className = 'q' + (q.answered ? ' answered' : '');
+      li.innerHTML = `<div class="body"><p class="text"></p><div class="meta"><span>${QH.timeAgo(q.createdAt)}</span>
+        ${q.answered ? '<span class="badge">답변 완료</span>' : ''}</div></div>
+        <button class="like" aria-pressed="${q.likedByMe}" aria-label="추천"><span class="thumb">👍</span><span>${q.likes}</span></button>`;
+      QH.escapeText(li.querySelector('.text'), q.text);
+      li.querySelector('.like').addEventListener('click', async () => {
+        try {
+          const r = await QH.api(`/api/questions/${q.id}/like`, { method: 'POST', body: { voterId: QH.voterId() } });
+          board.set({ ...r, likedByMe: r.liked });
+        } catch (err) { toast(err.message); }
+      });
+      return li;
+    }
+
+    let board;
+    QH.api(`/api/rooms/${code}`).then((room) => {
+      document.title = `${room.title} · QuietHand`;
+      $('title').textContent = room.title;
+      $('code').textContent = room.code;
+      board = QH.createBoard({ code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem });
+    }).catch(() => {
+      $('title').textContent = '없는 방이에요';
+      $('ask').querySelectorAll('textarea,button').forEach((el) => (el.disabled = true));
+    });
+
+    const text = $('text');
+    text.addEventListener('input', () => {
+      text.style.height = 'auto';
+      text.style.height = text.scrollHeight + 'px';
+      $('len').textContent = `${text.value.length}/300`;
+    });
+    text.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); }
+    });
+    $('ask').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!text.value.trim()) return;
+      $('send').disabled = true;
+      try {
+        await QH.api(`/api/rooms/${code}/questions`, { method: 'POST', body: { text: text.value, voterId: QH.voterId() } });
+        text.value = '';
+        text.dispatchEvent(new Event('input'));
+        toast('질문을 보냈어요 🙌');
+      } catch (err) { toast(err.message); }
+      $('send').disabled = false;
+    });
+  </script>
+</body>
+</html>
