@@ -95,12 +95,16 @@
       if (room.slidesVersion !== slides.version) {
         slides.version = room.slidesVersion;
         slides.follow = true;
+        let total;
         try {
-          slides.total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
+          total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
         } catch (err) {
+          slides.version = null; // 다음 이벤트에서 다시 시도
           toast(err.message);
           return;
         }
+        if (total == null) return; // 더 새로운 로드가 진행 중
+        slides.total = total;
         $('page-total').textContent = slides.total;
       }
       slides.live = room.currentPage;

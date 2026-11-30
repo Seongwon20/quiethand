@@ -37,7 +37,8 @@
   function createBoard({ code, listEl, countEl, liveEl, sortEl, renderItem, onPresence, onRender, currentPage }) {
     const state = new Map();
     let mode = localStorage.getItem('qh-sort') || 'new';
-    if (!sortEl.querySelector(`[data-sort="${mode}"]`)) mode = 'new';
+    const savedBtn = sortEl.querySelector(`[data-sort="${mode}"]`);
+    if (!savedBtn || savedBtn.hidden) mode = 'new';
     const freshIds = new Set();
 
     function setMode(m) {
@@ -52,12 +53,14 @@
     function render() {
       const before = new Map([...listEl.children].map((el) => [el.dataset.id, el.getBoundingClientRect().top]));
       const all = [...state.values()];
-      const items = mode === 'page'
-        ? sortQuestions(all.filter((q) => q.slide === (currentPage ? currentPage() : 0)), 'top')
-        : sortQuestions(all, mode);
+      const page = currentPage ? currentPage() : null;
+      const byPage = mode === 'page' && page != null;
+      const items = byPage
+        ? sortQuestions(all.filter((q) => q.slide === page), 'top')
+        : sortQuestions(all, mode === 'page' ? 'new' : mode);
       listEl.innerHTML = '';
       if (!items.length) {
-        listEl.innerHTML = mode === 'page'
+        listEl.innerHTML = byPage
           ? '<li class="empty">이 페이지에 대한 질문이 아직 없어요.</li>'
           : '<li class="empty">아직 질문이 없어요.<br>첫 질문을 남겨 보세요 🙋</li>';
       }

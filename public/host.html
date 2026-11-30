@@ -133,7 +133,7 @@
       }
     }
 
-    const slides = { page: 1, total: 0, version: null, viewer: null };
+    const slides = { page: 1, total: 0, version: null, viewer: null, pending: 0, queue: Promise.resolve() };
 
     function setupSlides(room, board) {
       if (!hostKey) return;
@@ -182,7 +182,10 @@
         if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); goTo(slides.page - 1); }
       });
 
-      board.socket.on('page', ({ page }) => showPage(page, board));
+      board.socket.on('page', ({ page }) => {
+        if (slides.pending > 0) { slides.pending -= 1; return; } // 내가 보낸 이동의 메아리
+        showPage(page, board);
+      });
       board.socket.on('slides:ready', (data) => applyRoom(data, board));
       board.socket.on('connect', () => QH.api(`/api/rooms/${code}`).then((r) => applyRoom(r, board)));
     }
@@ -195,12 +198,16 @@
       if (!has) return;
       if (room.slidesVersion !== slides.version) {
         slides.version = room.slidesVersion;
+        let total;
         try {
-          slides.total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
+          total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
         } catch (err) {
+          slides.version = null; // 다음 이벤트에서 다시 시도
           $('upload-msg').textContent = err.message;
           return;
         }
+        if (total == null) return; // 더 새로운 로드가 진행 중
+        slides.total = total;
         $('page-total').textContent = slides.total;
       }
       showPage(room.currentPage, board);
@@ -219,7 +226,11 @@
     function goTo(page) {
       if (page < 1 || page > slides.total || page === slides.page) return;
       showPage(page, pageBoard);
-      QH.api(`/api/rooms/${code}/page`, { method: 'POST', body: { page }, hostKey }).catch((e) => alertNote(e.message));
+      // 순서대로 보내고, 돌아오는 메아리는 page 이벤트에서 건너뛴다
+      slides.pending += 1;
+      slides.queue = slides.queue
+        .then(() => QH.api(`/api/rooms/${code}/page`, { method: 'POST', body: { page }, hostKey }))
+        .catch((e) => { slides.pending = Math.max(0, slides.pending - 1); alertNote(e.message); });
     }
 
     // 상단 요약 타일과 답변 진행률
@@ -248,7 +259,7 @@
         code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
         onPresence: (n) => ($('st-people').textContent = n),
         onRender: renderStats,
-        currentPage: () => slides.page,
+        currentPage: () => (slides.total ? slides.page : null),
       });
       if (hostKey) {
         $('hidden-box').hidden = false;

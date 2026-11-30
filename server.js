@@ -210,13 +210,10 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db'), { s
     const voterId = String(req.body?.voterId ?? '');
     if (!text) return res.status(400).json({ error: '질문을 입력해 주세요.' });
     if (text.length > MAX_LEN) return res.status(400).json({ error: `질문은 ${MAX_LEN}자까지 쓸 수 있어요.` });
-    let slide = null;
-    if (room.slide_count && req.body?.slide != null) {
-      slide = Number(req.body.slide);
-      if (!Number.isInteger(slide) || slide < 1 || slide > room.slide_count) {
-        return res.status(400).json({ error: '없는 페이지입니다.' });
-      }
-    }
+    // 청중 화면의 페이지가 잠깐 어긋나도 질문은 받고, 범위 밖 페이지는 붙이지 않는다
+    const requested = Number(req.body?.slide);
+    const slide = room.slide_count && Number.isInteger(requested) && requested >= 1 && requested <= room.slide_count
+      ? requested : null;
     const now = Date.now();
     if (voterId && now - (lastPost.get(voterId) || 0) < COOLDOWN_MS) {
       return res.status(429).json({ error: '잠시 후 다시 보내 주세요.' });

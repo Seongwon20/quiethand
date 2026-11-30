@@ -104,14 +104,17 @@ const ask = (code, body) => fetch(`${base}/api/rooms/${code}/questions`, {
   body: JSON.stringify({ voterId: crypto.randomUUID(), ...body }),
 });
 
-test('질문에 보고 있던 페이지가 붙고, 범위를 벗어나면 400', async () => {
+test('질문에 보고 있던 페이지가 붙고, 범위를 벗어나면 페이지 없이 저장', async () => {
   const { code, hostKey } = await makeRoom();
   await upload(code, hostKey);
   const q = await (await ask(code, { text: '여기 수치 출처는?', slide: 5 })).json();
   assert.equal(q.slide, 5);
-  assert.equal((await ask(code, { text: '범위 밖', slide: 13 })).status, 400);
+  // 청중 화면의 페이지가 잠깐 어긋나도 질문은 잃지 않는다: 범위 밖 페이지는 null로 저장
+  const stale = await ask(code, { text: '범위 밖', slide: 13 });
+  assert.equal(stale.status, 201);
+  assert.strictEqual((await stale.json()).slide, null);
   const list = await (await fetch(`${base}/api/rooms/${code}/questions`)).json();
-  assert.equal(list[0].slide, 5);
+  assert.equal(list.find((x) => x.id === q.id).slide, 5);
 });
 
 test('자료가 없는 방에서는 slide를 무시하고 null로 저장', async () => {

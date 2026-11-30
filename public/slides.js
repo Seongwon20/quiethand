@@ -31,19 +31,33 @@
     let doc = null;
     let task = null;
     let wanted = 0;
+    let loadSeq = 0;
 
+    // 늦게 끝난 이전 로드는 버리고 null을 돌려준다
     async function load(url) {
+      const seq = ++loadSeq;
       const lib = await loadLib();
-      if (doc) doc.destroy();
-      doc = await lib.getDocument(url).promise;
+      const old = doc;
+      doc = null;
+      if (old) old.destroy();
+      const next = await lib.getDocument(url).promise;
+      if (seq !== loadSeq) { next.destroy(); return null; }
+      doc = next;
       return doc.numPages;
     }
 
     async function show(n) {
-      if (!doc) return;
+      const current = doc;
+      if (!current) return;
       wanted = n;
-      const page = await doc.getPage(n);
-      if (wanted !== n) return; // 그 사이 다른 페이지로 넘어감
+      let page;
+      try {
+        page = await current.getPage(n);
+      } catch (err) {
+        if (current !== doc) return; // 그 사이 자료가 바뀜
+        throw err;
+      }
+      if (wanted !== n || current !== doc) return; // 그 사이 다른 페이지나 자료로 넘어감
       if (task) task.cancel();
       const box = canvas.parentElement.getBoundingClientRect();
       const base = page.getViewport({ scale: 1 });
