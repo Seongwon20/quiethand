@@ -34,9 +34,11 @@
       b.createdAt - a.createdAt);
   }
 
-  function createBoard({ code, listEl, countEl, liveEl, sortEl, renderItem, onPresence, onRender }) {
+  function createBoard({ code, listEl, countEl, liveEl, sortEl, renderItem, onPresence, onRender, currentPage }) {
     const state = new Map();
     let mode = localStorage.getItem('qh-sort') || 'new';
+    const savedBtn = sortEl.querySelector(`[data-sort="${mode}"]`);
+    if (!savedBtn || savedBtn.hidden) mode = 'new';
     const freshIds = new Set();
 
     function setMode(m) {
@@ -50,10 +52,17 @@
     // FLIP: 순서가 바뀔 때 카드가 미끄러지듯 이동
     function render() {
       const before = new Map([...listEl.children].map((el) => [el.dataset.id, el.getBoundingClientRect().top]));
-      const items = sortQuestions([...state.values()], mode);
+      const all = [...state.values()];
+      const page = currentPage ? currentPage() : null;
+      const byPage = mode === 'page' && page != null;
+      const items = byPage
+        ? sortQuestions(all.filter((q) => q.slide === page), 'top')
+        : sortQuestions(all, mode === 'page' ? 'new' : mode);
       listEl.innerHTML = '';
       if (!items.length) {
-        listEl.innerHTML = '<li class="empty">아직 질문이 없어요.<br>첫 질문을 남겨 보세요 🙋</li>';
+        listEl.innerHTML = byPage
+          ? '<li class="empty">이 페이지에 대한 질문이 아직 없어요.</li>'
+          : '<li class="empty">아직 질문이 없어요.<br>첫 질문을 남겨 보세요 🙋</li>';
       }
       for (const q of items) {
         const el = renderItem(q);
@@ -70,7 +79,7 @@
       }
       const open = items.filter((q) => !q.answered).length;
       countEl.textContent = `질문 ${items.length}개` + (items.length !== open ? ` · 답변 대기 ${open}` : '');
-      onRender && onRender(items);
+      onRender && onRender(sortQuestions(all, 'new'));
     }
 
     async function load() {

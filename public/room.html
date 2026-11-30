@@ -19,6 +19,18 @@
       <div class="room-code">방 코드 <b id="code"></b></div>
     </div>
 
+    <section class="stage viewer" id="stage" hidden>
+      <div class="stage-canvas"><canvas id="slide"></canvas></div>
+      <div class="stage-bar">
+        <button class="nav" id="prev" aria-label="이전 페이지">‹</button>
+        <span class="page-no"><b id="page-now">1</b> / <span id="page-total">1</span></span>
+        <button class="nav" id="next" aria-label="다음 페이지">›</button>
+        <span class="stage-spacer"></span>
+        <button class="follow" id="follow" hidden>발표자 따라가기</button>
+        <span class="live-page" id="live-page">발표자와 함께 보는 중</span>
+      </div>
+    </section>
+
     <div class="toolbar">
       <span class="count" id="count"></span>
       <div class="seg" id="sort">
@@ -30,6 +42,7 @@
   </main>
 
   <div class="composer">
+    <div class="ask-page" id="ask-page" hidden>📄 <b id="ask-page-no">p.1</b>에 대해 질문해요</div>
     <form id="ask">
       <textarea class="input" id="text" rows="1" maxlength="300" placeholder="궁금한 점을 익명으로 보내 보세요"></textarea>
       <button class="btn accent" id="send">보내기</button>
@@ -39,6 +52,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/slides.js"></script>
   <script src="/board.js"></script>
   <script>
     const code = location.pathname.split('/').pop().toUpperCase();
@@ -54,7 +68,7 @@
     function renderItem(q) {
       const li = document.createElement('li');
       li.className = 'q' + (q.answered ? ' answered' : '');
-      li.innerHTML = `<div class="body"><p class="text"></p><div class="meta"><span>${QH.timeAgo(q.createdAt)}</span>
+      li.innerHTML = `<div class="body"><p class="text"></p><div class="meta">${q.slide ? `<button class="page-chip" data-page="${q.slide}">p.${q.slide}</button>` : ''}<span>${QH.timeAgo(q.createdAt)}</span>
         ${q.answered ? '<span class="badge">답변 완료</span>' : ''}</div></div>
         <button class="like" aria-pressed="${q.likedByMe}" aria-label="추천"><span class="thumb">👍</span><span>${q.likes}</span></button>`;
       QH.escapeText(li.querySelector('.text'), q.text);
@@ -64,8 +78,67 @@
           board.set({ ...r, likedByMe: r.liked });
         } catch (err) { toast(err.message); }
       });
+      li.querySelector('.page-chip')?.addEventListener('click', () => {
+        viewPage(q.slide, false);
+        $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
       return li;
     }
+
+    const slides = { live: 1, view: 1, total: 0, version: null, follow: true, viewer: null };
+
+    async function applyRoom(room) {
+      if (!room.slideCount) return;
+      $('stage').hidden = false;
+      $('ask-page').hidden = false;
+      if (!slides.viewer) slides.viewer = QHSlides.createViewer($('slide'));
+      if (room.slidesVersion !== slides.version) {
+        slides.version = room.slidesVersion;
+        slides.follow = true;
+        let total;
+        try {
+          total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
+        } catch (err) {
+          slides.version = null; // 다음 이벤트에서 다시 시도
+          toast(err.message);
+          return;
+        }
+        if (total == null) return; // 더 새로운 로드가 진행 중
+        slides.total = total;
+        $('page-total').textContent = slides.total;
+      }
+      slides.live = room.currentPage;
+      if (slides.follow) viewPage(slides.live, true);
+      updateFollow();
+    }
+
+    function viewPage(page, follow) {
+      if (!slides.total || page < 1 || page > slides.total) return;
+      slides.view = page;
+      slides.follow = follow;
+      $('page-now').textContent = page;
+      $('ask-page-no').textContent = `p.${page}`;
+      $('prev').disabled = page <= 1;
+      $('next').disabled = page >= slides.total;
+      slides.viewer.show(page);
+      updateFollow();
+    }
+
+    function updateFollow() {
+      const off = !slides.follow && slides.view !== slides.live;
+      $('follow').hidden = !off;
+      $('follow').textContent = `발표자 따라가기 · p.${slides.live}`;
+      $('live-page').hidden = off;
+    }
+
+    $('prev').addEventListener('click', () => viewPage(slides.view - 1, false));
+    $('next').addEventListener('click', () => viewPage(slides.view + 1, false));
+    $('follow').addEventListener('click', () => viewPage(slides.live, true));
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => slides.total && slides.viewer.show(slides.view), 150);
+    });
 
     let board;
     QH.api(`/api/rooms/${code}`).then((room) => {
@@ -73,6 +146,13 @@
       $('title').textContent = room.title;
       $('code').textContent = room.code;
       board = QH.createBoard({ code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem });
+      applyRoom(room);
+      board.socket.on('page', ({ page }) => {
+        slides.live = page;
+        if (slides.follow) viewPage(page, true); else updateFollow();
+      });
+      board.socket.on('slides:ready', (data) => { slides.follow = true; applyRoom(data); });
+      board.socket.on('connect', () => QH.api(`/api/rooms/${code}`).then(applyRoom));
     }).catch(() => {
       $('title').textContent = '없는 방이에요';
       $('ask').querySelectorAll('textarea,button').forEach((el) => (el.disabled = true));
@@ -92,7 +172,10 @@
       if (!text.value.trim()) return;
       $('send').disabled = true;
       try {
-        await QH.api(`/api/rooms/${code}/questions`, { method: 'POST', body: { text: text.value, voterId: QH.voterId() } });
+        await QH.api(`/api/rooms/${code}/questions`, {
+          method: 'POST',
+          body: { text: text.value, voterId: QH.voterId(), slide: slides.total ? slides.view : undefined },
+        });
         text.value = '';
         text.dispatchEvent(new Event('input'));
         toast('질문을 보냈어요 🙌');
