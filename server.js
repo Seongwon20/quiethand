@@ -175,8 +175,9 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db'), { s
     if (!room) return res.status(404).json({ error: '없는 방 코드입니다.' });
     if (!isHost(req, room)) return res.status(403).json({ error: '발표자만 넘길 수 있습니다.' });
     if (!room.slide_count) return res.status(409).json({ error: '먼저 발표 자료를 올려 주세요.' });
+    // 쪽수 + 1은 발표가 끝난 뒤의 "질문 모아보기" 페이지
     const page = Number(req.body?.page);
-    if (!Number.isInteger(page) || page < 1 || page > room.slide_count) {
+    if (!Number.isInteger(page) || page < 1 || page > room.slide_count + 1) {
       return res.status(400).json({ error: '없는 페이지입니다.' });
     }
     db.prepare('UPDATE rooms SET current_page = ? WHERE code = ?').run(page, room.code);

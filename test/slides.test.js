@@ -66,7 +66,7 @@ test('페이지 이동은 발표자만, 범위 안에서만 되고 늦게 들어
   assert.equal((await setPage(code, hostKey, 2)).status, 409); // 자료 없음
   await upload(code, hostKey);
   assert.equal((await setPage(code, 'wrong', 2)).status, 403);
-  assert.equal((await setPage(code, hostKey, 13)).status, 400);
+  assert.equal((await setPage(code, hostKey, 14)).status, 400); // 13은 질문 모아보기
   assert.equal((await setPage(code, hostKey, 0)).status, 400);
   assert.equal((await setPage(code, hostKey, 5)).status, 200);
   const info = await (await fetch(`${base}/api/rooms/${code}`)).json();
@@ -120,5 +120,17 @@ test('질문에 보고 있던 페이지가 붙고, 범위를 벗어나면 페이
 test('자료가 없는 방에서는 slide를 무시하고 null로 저장', async () => {
   const { code } = await makeRoom();
   const q = await (await ask(code, { text: '일반 질문', slide: 3 })).json();
+  assert.strictEqual(q.slide, null);
+});
+
+test('마지막 장 다음(쪽수+1)은 질문 모아보기 페이지로 이동할 수 있다', async () => {
+  const { code, hostKey } = await makeRoom();
+  await upload(code, hostKey); // 12쪽
+  assert.equal((await setPage(code, hostKey, 13)).status, 200);
+  assert.equal((await setPage(code, hostKey, 14)).status, 400);
+  const info = await (await fetch(`${base}/api/rooms/${code}`)).json();
+  assert.equal(info.currentPage, 13);
+  // 모아보기 페이지에서 보낸 질문은 일반 질문
+  const q = await (await ask(code, { text: '서비스 전체에 대한 질문', slide: 13 })).json();
   assert.strictEqual(q.slide, null);
 });

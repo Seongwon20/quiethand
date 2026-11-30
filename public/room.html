@@ -20,10 +20,15 @@
     </div>
 
     <section class="stage viewer" id="stage" hidden>
-      <div class="stage-canvas"><canvas id="slide"></canvas></div>
+      <div class="stage-canvas" id="stage-canvas"><canvas id="slide"></canvas></div>
+      <div class="qna-card" id="qna-card" hidden>
+        <p class="eyebrow">Q&amp;A.</p>
+        <strong>발표가 끝났어요</strong>
+        <p>발표 전체나 서비스에 대해 궁금한 점을 자유롭게 질문해 주세요. 아래에서 모든 질문을 볼 수 있어요.</p>
+      </div>
       <div class="stage-bar">
         <button class="nav" id="prev" aria-label="이전 페이지">‹</button>
-        <span class="page-no"><b id="page-now">1</b> / <span id="page-total">1</span></span>
+        <span class="page-no" id="page-no"><b id="page-now">1</b> / <span id="page-total">1</span></span>
         <button class="nav" id="next" aria-label="다음 페이지">›</button>
         <span class="stage-spacer"></span>
         <button class="follow" id="follow" hidden>발표자 따라가기</button>
@@ -86,6 +91,8 @@
     }
 
     const slides = { live: 1, view: 1, total: 0, version: null, follow: true, viewer: null };
+    const isQna = (page) => slides.total > 0 && page === slides.total + 1; // 마지막 장 다음 = 질문 시간
+    const pageLabel = (page) => (isQna(page) ? '질문 시간' : `p.${page}`);
 
     async function applyRoom(room) {
       if (!room.slideCount) return;
@@ -113,21 +120,27 @@
     }
 
     function viewPage(page, follow) {
-      if (!slides.total || page < 1 || page > slides.total) return;
+      if (!slides.total || page < 1 || page > slides.total + 1) return;
       slides.view = page;
       slides.follow = follow;
-      $('page-now').textContent = page;
-      $('ask-page-no').textContent = `p.${page}`;
+      const qna = isQna(page);
+      $('stage-canvas').hidden = qna;
+      $('qna-card').hidden = !qna;
+      $('page-no').hidden = qna;
+      $('ask-page').innerHTML = qna ? '💬 <b>전체 질문</b>으로 보내요' : `📄 <b>p.${page}</b>에 대해 질문해요`;
       $('prev').disabled = page <= 1;
-      $('next').disabled = page >= slides.total;
-      slides.viewer.show(page);
+      $('next').disabled = page > slides.total;
+      if (!qna) {
+        $('page-now').textContent = page;
+        slides.viewer.show(page);
+      }
       updateFollow();
     }
 
     function updateFollow() {
       const off = !slides.follow && slides.view !== slides.live;
       $('follow').hidden = !off;
-      $('follow').textContent = `발표자 따라가기 · p.${slides.live}`;
+      $('follow').textContent = `발표자 따라가기 · ${pageLabel(slides.live)}`;
       $('live-page').hidden = off;
     }
 
@@ -137,7 +150,7 @@
     let resizeTimer;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => slides.total && slides.viewer.show(slides.view), 150);
+      resizeTimer = setTimeout(() => slides.total && !isQna(slides.view) && slides.viewer.show(slides.view), 150);
     });
 
     let board;
@@ -174,7 +187,7 @@
       try {
         await QH.api(`/api/rooms/${code}/questions`, {
           method: 'POST',
-          body: { text: text.value, voterId: QH.voterId(), slide: slides.total ? slides.view : undefined },
+          body: { text: text.value, voterId: QH.voterId(), slide: slides.total && !isQna(slides.view) ? slides.view : undefined },
         });
         text.value = '';
         text.dispatchEvent(new Event('input'));

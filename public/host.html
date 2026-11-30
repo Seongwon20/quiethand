@@ -50,10 +50,24 @@
           <button class="nav" id="prev" aria-label="이전 페이지">‹</button>
           <span class="page-no"><b id="page-now">1</b> / <span id="page-total">1</span></span>
           <button class="nav" id="next" aria-label="다음 페이지">›</button>
+          <button class="mini" id="back-qna" hidden>‹ 질문 목록으로 돌아가기</button>
           <span class="stage-spacer"></span>
+          <button class="mini strong" id="to-qna">발표 끝내고 질문 보기</button>
           <button class="mini" id="replace">자료 바꾸기</button>
           <button class="mini" id="fullscreen">전체 화면</button>
         </div>
+      </section>
+
+      <section class="qna" id="qna" hidden>
+        <div class="qna-head">
+          <div>
+            <p class="eyebrow">Q&amp;A.</p>
+            <h2>발표가 끝났어요. 질문을 모아 볼게요</h2>
+            <p class="qna-sub">페이지 질문을 누르면 그 페이지로 넘어가요. 답변 완료한 질문은 이 목록에서 사라져요.</p>
+          </div>
+          <button class="mini" id="back-to-slides">‹ 발표 자료로</button>
+        </div>
+        <ul class="list" id="qna-list"></ul>
       </section>
 
       <div class="stats">
@@ -67,7 +81,7 @@
         <div class="bar"><i id="st-bar"></i></div>
         <div class="progress-note"><span>답변 대기 중 추천 1위</span><span id="st-top">-</span></div>
       </div>
-      <div class="toolbar">
+      <div class="toolbar" id="sort-toolbar">
         <span class="count" id="count"></span>
         <div class="seg" id="sort">
           <button data-sort="new" aria-pressed="true">최신순</button>
@@ -133,7 +147,8 @@
       }
     }
 
-    const slides = { page: 1, total: 0, version: null, viewer: null, pending: 0, queue: Promise.resolve() };
+    const slides = { page: 1, total: 0, version: null, viewer: null, pending: 0, queue: Promise.resolve(), lastSlide: 1, fromQna: false };
+    const isQna = (page) => slides.total > 0 && page === slides.total + 1; // 마지막 장 다음 = 질문 모아보기
 
     function setupSlides(room, board) {
       if (!hostKey) return;
@@ -166,15 +181,18 @@
       $('prev').addEventListener('click', () => goTo(slides.page - 1));
       $('next').addEventListener('click', () => goTo(slides.page + 1));
       $('replace').addEventListener('click', () => $('pdf').click());
+      $('to-qna').addEventListener('click', () => goTo(slides.total + 1));
+      $('back-to-slides').addEventListener('click', () => { slides.fromQna = false; goTo(slides.lastSlide); });
+      $('back-qna').addEventListener('click', () => { slides.fromQna = false; goTo(slides.total + 1); });
       $('fullscreen').addEventListener('click', () => {
         if (document.fullscreenElement) document.exitFullscreen();
         else $('stage').requestFullscreen();
       });
-      document.addEventListener('fullscreenchange', () => slides.viewer.show(slides.page));
+      document.addEventListener('fullscreenchange', () => !isQna(slides.page) && slides.viewer.show(slides.page));
       let resizeTimer;
       window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => slides.total && slides.viewer.show(slides.page), 150);
+        resizeTimer = setTimeout(() => slides.total && !isQna(slides.page) && slides.viewer.show(slides.page), 150);
       });
       document.addEventListener('keydown', (e) => {
         if (!slides.total || e.target.closest('input, textarea, [contenteditable]')) return;
@@ -195,7 +213,7 @@
       $('upload').hidden = has;
       $('stage').hidden = !has;
       $('sort-page').hidden = !has;
-      if (!has) return;
+      if (!has) { $('qna').hidden = true; return; }
       if (room.slidesVersion !== slides.version) {
         slides.version = room.slidesVersion;
         let total;
@@ -215,22 +233,61 @@
 
     function showPage(page, board) {
       slides.page = page;
-      $('page-now').textContent = page;
-      $('prev').disabled = page <= 1;
-      $('next').disabled = page >= slides.total;
-      slides.viewer.show(page);
+      const qna = isQna(page);
+      $('stage').hidden = qna;
+      $('qna').hidden = !qna;
+      $('sort-toolbar').hidden = qna;
+      $('list').hidden = qna;
+      if (!qna) {
+        slides.lastSlide = page;
+        $('page-now').textContent = page;
+        $('prev').disabled = page <= 1;
+        $('next').disabled = page > slides.total;
+        $('back-qna').hidden = !slides.fromQna;
+        slides.viewer.show(page);
+      }
       board.render();
     }
 
     let pageBoard;
     function goTo(page) {
-      if (page < 1 || page > slides.total || page === slides.page) return;
+      if (page < 1 || page > slides.total + 1 || page === slides.page) return;
       showPage(page, pageBoard);
       // 순서대로 보내고, 돌아오는 메아리는 page 이벤트에서 건너뛴다
       slides.pending += 1;
       slides.queue = slides.queue
         .then(() => QH.api(`/api/rooms/${code}/page`, { method: 'POST', body: { page }, hostKey }))
         .catch((e) => { slides.pending = Math.max(0, slides.pending - 1); alertNote(e.message); });
+    }
+
+    // 질문 모아보기: 답변 대기 중인 질문을 추천순으로. 페이지 질문은 누르면 그 페이지로 이동
+    function renderQna(items) {
+      const list = $('qna-list');
+      if (!list) return;
+      const open = items.filter((q) => !q.answered).sort((a, b) => b.likes - a.likes || b.createdAt - a.createdAt);
+      list.innerHTML = open.length ? '' : '<li class="empty">남은 질문이 없어요 🎉</li>';
+      for (const q of open) {
+        const li = document.createElement('li');
+        li.className = 'q';
+        li.innerHTML = `<div class="body"><p class="text"></p><div class="meta">
+            ${q.slide ? `<button class="page-chip jump" title="p.${q.slide}로 이동">p.${q.slide} 보기 ›</button>` : '<span class="general-chip">전체 질문</span>'}
+            <span>${QH.timeAgo(q.createdAt)}</span></div>
+          ${hostKey ? `<div class="host-actions">
+            <button class="mini ok" data-act="answer">답변 완료</button>
+            <button class="mini danger" data-act="hide">숨기기</button></div>` : ''}</div>
+          <div class="like static"><span class="thumb">👍</span><span>${q.likes}</span></div>`;
+        QH.escapeText(li.querySelector('.text'), q.text);
+        li.querySelector('.jump')?.addEventListener('click', () => {
+          slides.fromQna = true;
+          goTo(q.slide);
+          if (!$('sort-page').hidden) $('sort-page').click(); // 그 페이지 질문만 보기
+        });
+        li.querySelector('[data-act=answer]')?.addEventListener('click', () =>
+          QH.api(`/api/questions/${q.id}/answered`, { method: 'POST', body: { answered: true }, hostKey }).catch((e) => alertNote(e.message)));
+        li.querySelector('[data-act=hide]')?.addEventListener('click', () =>
+          QH.api(`/api/questions/${q.id}/hide`, { method: 'POST', hostKey }).catch((e) => alertNote(e.message)));
+        list.appendChild(li);
+      }
     }
 
     // 상단 요약 타일과 답변 진행률
@@ -258,8 +315,8 @@
       const board = QH.createBoard({
         code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
         onPresence: (n) => ($('st-people').textContent = n),
-        onRender: renderStats,
-        currentPage: () => (slides.total ? slides.page : null),
+        onRender: (items) => { renderStats(items); renderQna(items); },
+        currentPage: () => (slides.total && slides.page <= slides.total ? slides.page : null),
       });
       if (hostKey) {
         $('hidden-box').hidden = false;

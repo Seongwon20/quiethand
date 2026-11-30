@@ -289,3 +289,19 @@ button.page-chip { cursor: pointer; }
 .ask-page { max-width: 720px; margin: 0 auto 8px; font-size: 13px; color: var(--sub); padding: 0 6px; }
 .ask-page b { color: var(--ink); }
 @media (max-width: 480px) { .live-page { display: none; } }
+
+/* 질문 모아보기 (발표 종료 후) */
+.qna { margin-top: 22px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+.qna-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.qna-head .eyebrow { color: var(--green-ink, var(--green)); margin: 0; }
+.qna-head h2 { font-size: clamp(20px, 2vw, 28px); letter-spacing: -.03em; margin: 4px 0; }
+.qna-sub { color: var(--muted); font-size: 14px; margin: 0; }
+.qna .q { background: var(--bg); box-shadow: none; }
+.qna .q .text { font-size: clamp(18px, 1.5vw, 22px); font-weight: 700; }
+.page-chip.jump { background: var(--ink); color: #fff; border-color: var(--ink); padding: 3px 10px; }
+.general-chip { font-size: 12px; font-weight: 800; color: var(--green-ink, var(--green)); background: var(--green-soft); border-radius: 6px; padding: 2px 8px; }
+.mini.strong { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+.qna-card { display: grid; align-content: center; gap: 6px; padding: 36px 24px; background: var(--card-2); text-align: center; }
+.qna-card .eyebrow { color: var(--green-ink, var(--green)); margin: 0; }
+.qna-card strong { font-size: 22px; letter-spacing: -.02em; }
+.qna-card p { color: var(--sub); font-size: 14px; margin: 0; }
