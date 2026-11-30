@@ -12,6 +12,11 @@
 - 문제 해결: 사용자 데이터의 `aws ecr create-repository`가 AccessDenied (PowerUser 정책엔 생성 권한 없음)
   → 콘솔에서 리포지토리 생성 후 Instance Connect로 `sudo bash /opt/quiethand/deploy/redeploy.sh`
 
+## 2026-11-30 — UI 개편 (훈이즈히어 포트폴리오 참고)
+- 홈·발표자 화면: 남색(#171f2e) 다크 + 초록(#00d980) 포인트, 영문 소제목 라벨, 01./02. 번호 카드, 초록 캐릭터
+- 청중 화면(모바일): 밝은 회백색 테마, 검은 알약 버튼·추천순 칩
+- 기능·API 변경 없음, 테스트 8개 통과, EC2 재배포 후 실시간 동작 재확인
+
 ## 남은 일
 - 시연 리허설 (휴대폰 QR 접속)
 - 보고서 + ZIP 제출 (12/15)
