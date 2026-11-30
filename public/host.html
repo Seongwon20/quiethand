@@ -7,29 +7,35 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="theme-dark">
   <div class="host">
     <aside>
-      <a class="brand" href="/"><span class="mark">🙋</span>QuietHand</a>
-      <div class="qr-card" style="margin-top:18px">
+      <div class="topbar">
+        <a class="brand" href="/">QUIETHAND</a>
+        <span class="blob sm"></span>
+      </div>
+      <div class="qr-card">
         <div class="qr" id="qr"></div>
+        <p class="label">ROOM CODE</p>
         <p class="big-code" id="code"></p>
         <div class="url" id="url"></div>
       </div>
-      <div class="notice" id="notice">휴대폰 카메라로 QR을 찍으면 바로 질문할 수 있어요.</div>
+      <div class="notice" id="notice">휴대폰 카메라로 QR을 찍으면 <b>바로 익명 질문</b>할 수 있어요.</div>
       <div class="key-note" id="key-note"></div>
     </aside>
 
     <main>
       <div class="topbar">
-        <h1 class="room-title" id="title" style="margin:0">불러오는 중…</h1>
+        <span class="eyebrow" style="color:var(--muted)">Live Questions.</span>
         <span class="live off" id="live">연결 중…</span>
       </div>
+      <p class="kicker" style="margin-top:20px">청중의 궁금증이 실시간으로 모이고 있어요</p>
+      <h1 class="room-title" id="title">불러오는 중…</h1>
       <div class="toolbar">
         <span class="count" id="count"></span>
         <div class="seg" id="sort">
           <button data-sort="new" aria-pressed="true">최신순</button>
-          <button data-sort="top" aria-pressed="false">👍 추천순</button>
+          <button data-sort="top" aria-pressed="false">추천순</button>
         </div>
       </div>
       <ul class="list" id="list"></ul>
@@ -54,7 +60,7 @@
       li.innerHTML = `<div class="body"><p class="text"></p><div class="meta"><span>${QH.timeAgo(q.createdAt)}</span>
         ${q.answered ? '<span class="badge">답변 완료</span>' : ''}</div>
         ${hostKey ? `<div class="host-actions">
-          <button class="mini ok" data-act="answer">${q.answered ? '↩︎ 답변 취소' : '✅ 답변 완료'}</button>
+          <button class="mini ok" data-act="answer">${q.answered ? '답변 취소' : '답변 완료'}</button>
           <button class="mini danger" data-act="hide">숨기기</button></div>` : ''}</div>
         <div class="like static"><span class="thumb">👍</span><span>${q.likes}</span></div>`;
       QH.escapeText(li.querySelector('.text'), q.text);

@@ -7,20 +7,23 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="theme-light">
   <main class="wrap">
     <div class="topbar">
-      <a class="brand" href="/"><span class="mark">🙋</span>QuietHand</a>
+      <a class="brand" href="/">QUIETHAND</a>
       <span class="live off" id="live">연결 중…</span>
     </div>
-    <h1 class="room-title" id="title">불러오는 중…</h1>
-    <div class="room-code">방 코드 <b id="code"></b> · 질문은 익명으로 올라가요</div>
+    <div class="room-head">
+      <p class="kicker">궁금한 점을 익명으로 물어보세요</p>
+      <h1 class="room-title" id="title">불러오는 중…</h1>
+      <div class="room-code">방 코드 <b id="code"></b></div>
+    </div>
 
     <div class="toolbar">
       <span class="count" id="count"></span>
       <div class="seg" id="sort">
         <button data-sort="new" aria-pressed="true">최신순</button>
-        <button data-sort="top" aria-pressed="false">👍 추천순</button>
+        <button data-sort="top" aria-pressed="false">추천순</button>
       </div>
     </div>
     <ul class="list" id="list"></ul>
