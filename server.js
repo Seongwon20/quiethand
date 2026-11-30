@@ -55,6 +55,7 @@ const toQuestion = (row, likedByMe = false) => ({
   text: row.text,
   likes: row.likes,
   answered: !!row.answered,
+  slide: row.slide ?? null,
   createdAt: row.created_at,
   likedByMe,
 });
@@ -209,13 +210,20 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db'), { s
     const voterId = String(req.body?.voterId ?? '');
     if (!text) return res.status(400).json({ error: '질문을 입력해 주세요.' });
     if (text.length > MAX_LEN) return res.status(400).json({ error: `질문은 ${MAX_LEN}자까지 쓸 수 있어요.` });
+    let slide = null;
+    if (room.slide_count && req.body?.slide != null) {
+      slide = Number(req.body.slide);
+      if (!Number.isInteger(slide) || slide < 1 || slide > room.slide_count) {
+        return res.status(400).json({ error: '없는 페이지입니다.' });
+      }
+    }
     const now = Date.now();
     if (voterId && now - (lastPost.get(voterId) || 0) < COOLDOWN_MS) {
       return res.status(429).json({ error: '잠시 후 다시 보내 주세요.' });
     }
     lastPost.set(voterId, now);
-    const { lastInsertRowid } = db.prepare('INSERT INTO questions (room_code, text, created_at) VALUES (?, ?, ?)')
-      .run(room.code, text, now);
+    const { lastInsertRowid } = db.prepare('INSERT INTO questions (room_code, text, slide, created_at) VALUES (?, ?, ?, ?)')
+      .run(room.code, text, slide, now);
     const q = toQuestion(getQuestion(lastInsertRowid));
     io.to(room.code).emit('question:new', q);
     res.status(201).json(q);

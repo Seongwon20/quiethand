@@ -98,3 +98,24 @@ test('페이지 이동과 자료 업로드가 같은 방 소켓으로 전달된�
   assert.deepEqual(await moved, { page: 3 });
   sock.close();
 });
+
+const ask = (code, body) => fetch(`${base}/api/rooms/${code}/questions`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ voterId: crypto.randomUUID(), ...body }),
+});
+
+test('질문에 보고 있던 페이지가 붙고, 범위를 벗어나면 400', async () => {
+  const { code, hostKey } = await makeRoom();
+  await upload(code, hostKey);
+  const q = await (await ask(code, { text: '여기 수치 출처는?', slide: 5 })).json();
+  assert.equal(q.slide, 5);
+  assert.equal((await ask(code, { text: '범위 밖', slide: 13 })).status, 400);
+  const list = await (await fetch(`${base}/api/rooms/${code}/questions`)).json();
+  assert.equal(list[0].slide, 5);
+});
+
+test('자료가 없는 방에서는 slide를 무시하고 null로 저장', async () => {
+  const { code } = await makeRoom();
+  const q = await (await ask(code, { text: '일반 질문', slide: 3 })).json();
+  assert.strictEqual(q.slide, null);
+});
