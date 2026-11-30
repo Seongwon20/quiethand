@@ -245,3 +245,14 @@ a { color: inherit; text-decoration: none; }
 .progress-note { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
 .progress-note span:last-child { color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* 발표자: 숨긴 질문 섹션 */
+.hidden-box { margin-top: 24px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 14px 18px; background: transparent; }
+.hidden-box summary { cursor: pointer; font-weight: 700; color: var(--sub); font-size: 14px; list-style: none; }
+.hidden-box summary::-webkit-details-marker { display: none; }
+.hidden-box summary::after { content: ' ▾'; color: var(--muted); }
+.hidden-box[open] summary::after { content: ' ▴'; }
+.hidden-help { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
+.hidden-box .q.is-hidden { opacity: .75; }
+.hidden-box .q .text { font-size: 16px; }
+.mini.restore { flex: none; background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }

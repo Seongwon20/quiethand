@@ -91,10 +91,12 @@
       render();
     });
     socket.on('question:remove', ({ id }) => { state.delete(id); render(); });
+    socket.on('question:restore', () => load());
     setInterval(render, 60000); // "n분 전" 갱신
 
     setMode(mode);
     return {
+      socket,
       get: (id) => state.get(id),
       set: (q) => { state.set(q.id, q); render(); },
       render,

@@ -63,6 +63,7 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db')) {
 
   const getRoom = (code) => db.prepare('SELECT * FROM rooms WHERE code = ?').get(String(code).toUpperCase());
   const getQuestion = (id) => db.prepare('SELECT * FROM questions WHERE id = ? AND hidden = 0').get(Number(id));
+  const getAnyQuestion = (id) => db.prepare('SELECT * FROM questions WHERE id = ?').get(Number(id));
 
   function newCode() {
     for (;;) {
@@ -71,15 +72,17 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db')) {
     }
   }
 
-  // 관리자 키 확인 미들웨어: 질문이 속한 방의 host_key와 비교
-  function requireHost(req, res, next) {
-    const q = getQuestion(req.params.id);
-    if (!q) return res.status(404).json({ error: '질문을 찾을 수 없습니다.' });
-    const room = getRoom(q.room_code);
+  const isHost = (req, room) => {
     const key = req.get('X-Host-Key') || '';
-    const ok = key.length === room.host_key.length &&
+    return key.length === room.host_key.length &&
       crypto.timingSafeEqual(Buffer.from(key), Buffer.from(room.host_key));
-    if (!ok) return res.status(403).json({ error: '발표자만 할 수 있습니다.' });
+  };
+
+  // 관리자 키 확인 미들웨어: 질문이 속한 방의 host_key와 비교 (숨긴 질문 포함)
+  function requireHost(req, res, next) {
+    const q = getAnyQuestion(req.params.id);
+    if (!q) return res.status(404).json({ error: '질문을 찾을 수 없습니다.' });
+    if (!isHost(req, getRoom(q.room_code))) return res.status(403).json({ error: '발표자만 할 수 있습니다.' });
     req.question = q;
     next();
   }
@@ -115,6 +118,14 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db')) {
     ).all(room.code, voterId).map((r) => r.question_id));
     const rows = db.prepare('SELECT * FROM questions WHERE room_code = ? AND hidden = 0 ORDER BY id DESC').all(room.code);
     res.json(rows.map((r) => toQuestion(r, liked.has(r.id))));
+  });
+
+  app.get('/api/rooms/:code/hidden', (req, res) => {
+    const room = getRoom(req.params.code);
+    if (!room) return res.status(404).json({ error: '없는 방 코드입니다.' });
+    if (!isHost(req, room)) return res.status(403).json({ error: '발표자만 볼 수 있습니다.' });
+    const rows = db.prepare('SELECT * FROM questions WHERE room_code = ? AND hidden = 1 ORDER BY id DESC').all(room.code);
+    res.json(rows.map((r) => toQuestion(r)));
   });
 
   app.post('/api/rooms/:code/questions', (req, res) => {
@@ -156,6 +167,7 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db')) {
 
   app.post('/api/questions/:id/answered', requireHost, (req, res) => {
     const q = req.question;
+    if (q.hidden) return res.status(404).json({ error: '숨긴 질문입니다.' });
     db.prepare('UPDATE questions SET answered = ? WHERE id = ?').run(req.body?.answered ? 1 : 0, q.id);
     const updated = toQuestion(getQuestion(q.id));
     io.to(q.room_code).emit('question:update', updated);
@@ -164,9 +176,18 @@ function createServer(dbFile = path.join(__dirname, 'data', 'quiethand.db')) {
 
   app.post('/api/questions/:id/hide', requireHost, (req, res) => {
     const q = req.question;
+    if (q.hidden) return res.json({ ok: true });
     db.prepare('UPDATE questions SET hidden = 1 WHERE id = ?').run(q.id);
     io.to(q.room_code).emit('question:remove', { id: q.id });
     res.json({ ok: true });
+  });
+
+  app.post('/api/questions/:id/unhide', requireHost, (req, res) => {
+    const q = req.question;
+    db.prepare('UPDATE questions SET hidden = 0 WHERE id = ?').run(q.id);
+    const restored = toQuestion(getQuestion(q.id));
+    io.to(q.room_code).emit('question:restore', restored);
+    res.json(restored);
   });
 
   io.on('connection', (socket) => {

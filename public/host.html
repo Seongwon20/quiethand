@@ -51,6 +51,12 @@
         </div>
       </div>
       <ul class="list" id="list"></ul>
+
+      <details class="hidden-box" id="hidden-box" hidden>
+        <summary>숨긴 질문 <b id="hidden-count">0</b>개</summary>
+        <p class="hidden-help">숨긴 질문은 청중에게 보이지 않아요. 실수로 숨겼다면 다시 보이게 할 수 있어요.</p>
+        <ul class="list" id="hidden-list"></ul>
+      </details>
     </main>
   </div>
 
@@ -84,6 +90,23 @@
     }
     const alertNote = (msg) => ($('notice').textContent = msg);
 
+    // 숨긴 질문 목록 (발표자 전용)
+    async function loadHidden() {
+      const list = await QH.api(`/api/rooms/${code}/hidden`, { hostKey }).catch(() => []);
+      $('hidden-count').textContent = list.length;
+      $('hidden-list').innerHTML = list.length ? '' : '<li class="empty">숨긴 질문이 없어요.</li>';
+      for (const q of list) {
+        const li = document.createElement('li');
+        li.className = 'q is-hidden';
+        li.innerHTML = `<div class="body"><p class="text"></p><div class="meta"><span>${QH.timeAgo(q.createdAt)}</span><span>👍 ${q.likes}</span></div></div>
+          <button class="mini restore">다시 보이기</button>`;
+        QH.escapeText(li.querySelector('.text'), q.text);
+        li.querySelector('.restore').addEventListener('click', () =>
+          QH.api(`/api/questions/${q.id}/unhide`, { method: 'POST', hostKey }).catch((e) => alertNote(e.message)));
+        $('hidden-list').appendChild(li);
+      }
+    }
+
     // 상단 요약 타일과 답변 진행률
     function renderStats(items) {
       const done = items.filter((q) => q.answered).length;
@@ -106,11 +129,17 @@
       $('key-note').textContent = hostKey
         ? '이 브라우저는 발표자 권한이 있어요. (답변 완료·숨기기 가능)'
         : '보기 전용 화면입니다. 발표자 권한은 방을 만든 브라우저에만 있어요.';
-      QH.createBoard({
+      const board = QH.createBoard({
         code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
         onPresence: (n) => ($('st-people').textContent = n),
         onRender: renderStats,
       });
+      if (hostKey) {
+        $('hidden-box').hidden = false;
+        board.socket.on('connect', loadHidden);
+        board.socket.on('question:remove', loadHidden);
+        board.socket.on('question:restore', loadHidden);
+      }
     }).catch(() => { $('title').textContent = '없는 방이에요'; });
   </script>
 </body>

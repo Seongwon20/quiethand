@@ -80,6 +80,25 @@ test('답변 완료·숨기기는 관리자 키가 있어야 한다', async () =
   assert.equal(list.length, 0);
 });
 
+test('숨긴 질문은 발표자만 목록으로 보고 다시 보이게 할 수 있다', async () => {
+  const { code, hostKey } = await makeRoom();
+  const q = await (await post(`/api/rooms/${code}/questions`, { text: '숨길 질문', voterId: crypto.randomUUID() })).json();
+  await post(`/api/questions/${q.id}/like`, { voterId: 'fan' });
+  await post(`/api/questions/${q.id}/hide`, {}, { 'X-Host-Key': hostKey });
+
+  assert.equal((await fetch(`${base}/api/rooms/${code}/hidden`)).status, 403);
+  const hidden = await (await fetch(`${base}/api/rooms/${code}/hidden`, { headers: { 'X-Host-Key': hostKey } })).json();
+  assert.deepEqual(hidden.map((h) => h.text), ['숨길 질문']);
+
+  assert.equal((await post(`/api/questions/${q.id}/unhide`, {})).status, 403);
+  const restored = await (await post(`/api/questions/${q.id}/unhide`, {}, { 'X-Host-Key': hostKey })).json();
+  assert.equal(restored.likes, 1);
+  const list = await (await fetch(`${base}/api/rooms/${code}/questions`)).json();
+  assert.equal(list.length, 1);
+  const after = await (await fetch(`${base}/api/rooms/${code}/hidden`, { headers: { 'X-Host-Key': hostKey } })).json();
+  assert.equal(after.length, 0);
+});
+
 test('새 질문과 추천이 같은 방 소켓으로 실시간 전달된다', async () => {
   const { code } = await makeRoom();
   const sock = ioClient(base, { transports: ['websocket'] });
