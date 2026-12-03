@@ -49,6 +49,11 @@
 - 미리보기도 실제 접속자라 접속자 수에 1명 포함됨
 - 좁은 화면에서 정렬 칩 줄바꿈 정리, 입력창 문구 "익명으로 질문하기"
 
+## 2026-12-03 — 최종 제출물 준비
+- 2026-12-01 시연 완료
+- 제출물 폴더 `C:\cloud-computing\submission\`: `quiethand_진성원.zip`(git archive, node_modules·DB 제외 31개 항목), `클라우드컴퓨팅_프로젝트_보고서_진성원.pdf`(7쪽, `build_report.py`로 생성), 화면 캡처 `images/`(Playwright `capture_app.py`)
+- AWS: 사용자 결정으로 EC2만 종료, 나머지(보안 그룹·ECR·S3·인라인 정책·VPC)는 12/15 이후 정리
+
 ## 남은 일
 - 시연 리허설 (휴대폰 QR 접속)
 - 보고서 + ZIP 제출 (12/15)
