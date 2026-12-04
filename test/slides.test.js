@@ -52,6 +52,8 @@ test('발표자만 자료를 등록할 수 있고, slides.pdf는 올린 주소�
   assert.equal((await upload(code, 'wrong')).status, 403);
   const ok = await (await upload(code, hostKey)).json();
   assert.equal(ok.slideCount, 12);
+  assert.equal(ok.slidesUrl, blobUrl(code));
+  assert.equal((await (await fetch(`${base}/api/rooms/${code}`)).json()).slidesUrl, blobUrl(code));
   const res = await fetch(`${base}/api/rooms/${code}/slides.pdf`, { redirect: 'manual' });
   assert.equal(res.status, 302);
   assert.equal(res.headers.get('location'), blobUrl(code));

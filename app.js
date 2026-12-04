@@ -27,6 +27,7 @@ const roomInfo = (room) => ({
   slideCount: room.slide_count ?? null,
   currentPage: room.current_page,
   slidesVersion: room.slides_version == null ? null : Number(room.slides_version),
+  slidesUrl: room.slides_url ?? null, // 화면은 Blob 주소에서 바로 받는다 (함수가 깨어나길 기다리지 않게)
 });
 
 // db: { query(text, params) → rows }, blob: { handleUpload } (테스트에서 바꿔 끼움)
@@ -150,7 +151,7 @@ function createApp({ db, blob = require('@vercel/blob/client') }) {
       'UPDATE rooms SET slide_count = $1, current_page = 1, slides_version = $2, slides_url = $3 WHERE code = $4 RETURNING *',
       [pages, Date.now(), url.href, room.code]);
     const info = roomInfo(updated);
-    res.json({ slideCount: info.slideCount, currentPage: info.currentPage, slidesVersion: info.slidesVersion });
+    res.json({ slideCount: info.slideCount, currentPage: info.currentPage, slidesVersion: info.slidesVersion, slidesUrl: info.slidesUrl });
   }));
 
   app.get('/api/rooms/:code/slides.pdf', withRoom, (req, res) => {

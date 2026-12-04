@@ -59,6 +59,7 @@
   <script src="/slides.js"></script>
   <script src="/board.js"></script>
   <script>
+    if (window.self !== window.top) document.documentElement.classList.add('embedded'); // 발표자 화면의 휴대폰 미리보기 안
     const code = location.pathname.split('/').pop().toUpperCase();
     const $ = (id) => document.getElementById(id);
     let toastTimer;
@@ -103,10 +104,11 @@
         slides.follow = true;
         let total;
         try {
-          total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
+          total = await slides.viewer.load(room.slidesUrl || `/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
         } catch (err) {
-          slides.version = null; // 다음 이벤트에서 다시 시도
-          toast(err.message);
+          console.error(err);
+          slides.version = null; // 잠시 뒤 다시 시도
+          setTimeout(() => QH.api(`/api/rooms/${code}`).then(applyRoom).catch(() => {}), 2000);
           return;
         }
         if (total == null) return; // 더 새로운 로드가 진행 중
@@ -139,7 +141,7 @@
     function updateFollow() {
       const off = !slides.follow && slides.view !== slides.live;
       $('follow').hidden = !off;
-      $('follow').textContent = `발표자 따라가기 · ${pageLabel(slides.live)}`;
+      $('follow').innerHTML = `<span class="wide-only">발표자 </span>따라가기 · ${pageLabel(slides.live)}`;
       $('live-page').hidden = off;
     }
 

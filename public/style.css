@@ -329,3 +329,18 @@ button.page-chip { cursor: pointer; }
   .composer { padding-left: 10px; padding-right: 10px; }
   .composer .btn { padding: 12px 14px; }
 }
+
+/* 발표 자료 아래 막대: 좁은 화면에서도 쪽수·버튼 글자가 줄바꿈되지 않게 */
+.stage-bar { flex-wrap: wrap; row-gap: 8px; }
+.nav, .page-no, .stage-bar .mini { flex: none; white-space: nowrap; }
+.follow { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) {
+  .stage-bar { gap: 8px; padding: 10px; }
+  .nav { width: 34px; height: 34px; font-size: 18px; }
+  .follow { padding: 7px 11px; }
+  .follow .wide-only { display: none; } /* "발표자 따라가기" → "따라가기" */
+}
+
+/* 시연용 휴대폰 미리보기 안에서는 실제 휴대폰처럼 스크롤바를 숨긴다 */
+html.embedded { scrollbar-width: none; }
+html.embedded::-webkit-scrollbar { display: none; }

@@ -189,7 +189,7 @@
           }
           const data = await QH.api(`/api/rooms/${code}/slides`, { method: 'POST', body: { url: blob.url, pages }, hostKey });
           $('upload-msg').textContent = '';
-          applyRoom({ slideCount: data.slideCount, currentPage: data.currentPage, slidesVersion: data.slidesVersion }, board);
+          applyRoom(data, board);
         } catch (err) {
           $('upload-msg').textContent = err.message;
           $('upload').hidden = false;
@@ -236,10 +236,11 @@
         slides.version = room.slidesVersion;
         let total;
         try {
-          total = await slides.viewer.load(`/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
+          total = await slides.viewer.load(room.slidesUrl || `/api/rooms/${code}/slides.pdf?v=${room.slidesVersion}`);
         } catch (err) {
-          slides.version = null; // 다음 이벤트에서 다시 시도
-          $('upload-msg').textContent = err.message;
+          console.error(err);
+          slides.version = null; // 잠시 뒤 다시 시도
+          setTimeout(() => QH.api(`/api/rooms/${code}`).then((r) => applyRoom(r, board)).catch(() => {}), 2000);
           return;
         }
         if (total == null) return; // 더 새로운 로드가 진행 중
