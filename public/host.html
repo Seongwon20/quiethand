@@ -114,6 +114,7 @@
 
   <script src="/slides.js"></script>
   <script src="/board.js"></script>
+  <script src="/coach.js"></script>
   <script>
     const code = location.pathname.split('/').pop().toUpperCase();
     const BLOB_CLIENT = 'https://cdn.jsdelivr.net/npm/@vercel/blob@2.9.0/client/+esm';
@@ -282,11 +283,13 @@
         slides.viewer.show(page);
       }
       board.render();
+      updateCoach();
     }
 
     let pageBoard;
     function goTo(page) {
       if (page < 1 || page > slides.total + 1 || page === slides.page) return;
+      coach.moved = true; // 사용 안내 마지막 단계(페이지 넘기기) 완료
       showPage(page, pageBoard);
       // 순서대로 보내고, 보내는 동안 들어온 page 이벤트는 건너뛴다
       slides.pending += 1;
@@ -326,6 +329,35 @@
       }
     }
 
+    // 사용 안내: 샘플 자료 → 휴대폰에서 질문 → 답변 완료 → 페이지 넘기기 (지금 상태를 보고 다음 할 일 하나만 강조)
+    const coach = { items: [], moved: false, doneKey: 'qh-coach-done-' + code };
+    function updateCoach() {
+      let done = false;
+      try { done = localStorage.getItem(coach.doneKey) === '1'; } catch {}
+      if (!hostKey || done) return QHCoach.clear();
+      const visible = (el) => el && !el.closest('[hidden]');
+      if (!slides.total) {
+        if (visible($('use-sample'))) return QHCoach.show($('use-sample'), 'PDF가 없다면 샘플 자료로 시작해 보세요', { place: 'top' });
+        return QHCoach.clear();
+      }
+      if (!coach.items.length) {
+        const phone = visible($('phone-demo')) ? document.querySelector('.phone') : null;
+        return phone
+          ? QHCoach.show(phone, '이 휴대폰 화면에서 질문을 보내 보세요. 진짜 휴대폰으로 QR을 찍어도 돼요', { place: 'left', ripple: false })
+          : QHCoach.show(document.querySelector('.qr-card') || $('qr'), '휴대폰 카메라로 QR을 찍고 질문을 보내 보세요', { place: 'bottom', ripple: false });
+      }
+      if (!coach.items.some((q) => q.answered)) {
+        const btn = document.querySelector('#qna-list [data-act=answer], #list [data-act=answer]');
+        const shown = [...document.querySelectorAll('#qna-list [data-act=answer], #list [data-act=answer]')].find(visible);
+        if (shown || btn) return QHCoach.show(shown || btn, '질문에 답했다면 답변 완료를 눌러요', { place: 'bottom' });
+      }
+      if (!coach.moved && visible($('next')) && !$('next').disabled) {
+        return QHCoach.show($('next'), '넘기면 청중 화면도 같이 넘어가요', { place: 'top' });
+      }
+      try { localStorage.setItem(coach.doneKey, '1'); } catch {}
+      QHCoach.clear();
+    }
+
     // 상단 요약 타일과 답변 진행률
     function renderStats(items) {
       const done = items.filter((q) => q.answered).length;
@@ -348,6 +380,7 @@
       if (on && !$('phone-frame').src) $('phone-frame').src = `/r/${code}`;
       try { localStorage.setItem('qh-demo', on ? '1' : '0'); } catch {}
       window.dispatchEvent(new Event('resize')); // 발표 자료 크기 다시 맞춤
+      updateCoach();
     }
     $('demo-toggle').addEventListener('click', () => setDemo($('demo-toggle').getAttribute('aria-pressed') !== 'true'));
 
@@ -363,7 +396,7 @@
       const board = QH.createBoard({
         code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
         onPresence: (n) => ($('st-people').textContent = n),
-        onRender: (items) => { renderStats(items); renderQna(items); },
+        onRender: (items) => { renderStats(items); renderQna(items); coach.items = items; updateCoach(); },
         currentPage: () => (slides.total && slides.page <= slides.total ? slides.page : null),
       });
       if (hostKey) {

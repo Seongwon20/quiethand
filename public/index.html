@@ -73,6 +73,7 @@
   </main>
 
   <script src="/board.js"></script>
+  <script src="/coach.js"></script>
   <script>
     // 역할 카드: 하나를 열면 다른 하나는 닫힘
     const cards = document.querySelectorAll('.svc');
@@ -84,6 +85,20 @@
       card.querySelector('.svc-head').setAttribute('aria-expanded', 'true');
       card.querySelector('input').focus();
     }));
+
+    // 사용 안내: 발표자 카드 → 방 만들기
+    const hostCard = cards[0];
+    function updateCoach() {
+      if (hostCard.classList.contains('open')) {
+        QHCoach.show(hostCard.querySelector('#create .btn'), '제목은 비워도 돼요. 눌러서 방을 만들어 보세요', { place: 'bottom' });
+      } else if (![...cards].some((c) => c.classList.contains('open'))) {
+        QHCoach.show(hostCard, '발표자로 먼저 체험해 보세요', { place: 'top-end' });
+      } else {
+        QHCoach.clear(); // 청중 카드를 연 사람에게는 안내하지 않는다
+      }
+    }
+    cards.forEach((card) => card.querySelector('.svc-head').addEventListener('click', updateCoach));
+    updateCoach();
 
     document.getElementById('create').addEventListener('submit', async (e) => {
       e.preventDefault();

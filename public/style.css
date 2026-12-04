@@ -349,3 +349,36 @@ html.embedded::-webkit-scrollbar { display: none; }
 .upload-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
 .btn.ghost::after { content: none; }
+
+/* 사용 안내: 다음에 누를 곳에 퍼지는 물결(ease-out) + 말풍선 */
+@keyframes coach-ripple {
+  0%   { box-shadow: 0 0 0 0 rgba(0, 217, 128, .75), 0 0 0 0 rgba(0, 217, 128, .45); }
+  70%  { box-shadow: 0 0 0 14px rgba(0, 217, 128, 0), 0 0 0 26px rgba(0, 217, 128, 0); }
+  100% { box-shadow: 0 0 0 14px rgba(0, 217, 128, 0), 0 0 0 26px rgba(0, 217, 128, 0); }
+}
+@keyframes coach-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes coach-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+.coach { animation: coach-ripple 1.8s cubic-bezier(0, 0, .2, 1) infinite; position: relative; z-index: 1; }
+.coach-tip {
+  position: fixed; top: 0; left: 0; z-index: 50; max-width: 240px;
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px;
+  background: #111318; color: #fff; border-radius: 12px; font-size: 13px; font-weight: 700; line-height: 1.4;
+  box-shadow: 0 10px 30px rgba(17, 19, 24, .25); pointer-events: auto;
+  animation: coach-in .45s cubic-bezier(0, 0, .2, 1) both, coach-float 2.4s ease-in-out .45s infinite;
+}
+.coach-tip::before { content: '👆'; }
+.coach-tip[data-place='bottom']::before { content: '👆'; }
+.coach-tip[data-place^='top']::before { content: '👇'; }
+.coach-tip[data-place='left']::before { content: '👉'; }
+.coach-off { flex: none; border: 0; background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .8); font-size: 11px; font-weight: 700;
+  border-radius: 999px; padding: 4px 8px; cursor: pointer; }
+.coach-off:hover { background: rgba(255, 255, 255, .24); }
+@media (prefers-reduced-motion: reduce) {
+  .coach { animation: none; box-shadow: 0 0 0 3px rgba(0, 217, 128, .7); }
+  .coach-tip { animation: none; }
+}
+.svc.open { overflow: visible; } /* 열린 카드 안 버튼의 안내 물결이 잘리지 않게 */
+.coach-tip { max-width: min(300px, calc(100vw - 16px)); }
+/* 발표 자료 아래 버튼의 안내 물결이 잘리지 않게: 둥근 모서리 자르기는 자료 영역에서만 */
+.stage:not(:fullscreen) { overflow: visible; }
+.stage:not(:fullscreen) .stage-canvas, .stage:not(:fullscreen) .qna-card { border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }

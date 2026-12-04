@@ -58,6 +58,7 @@
 
   <script src="/slides.js"></script>
   <script src="/board.js"></script>
+  <script src="/coach.js"></script>
   <script>
     if (window.self !== window.top) document.documentElement.classList.add('embedded'); // 발표자 화면의 휴대폰 미리보기 안
     const code = location.pathname.split('/').pop().toUpperCase();
@@ -80,6 +81,7 @@
       li.querySelector('.like').addEventListener('click', async () => {
         try {
           const r = await QH.api(`/api/questions/${q.id}/like`, { method: 'POST', body: { voterId: QH.voterId() } });
+          setFlag(likedKey);
           board.set({ ...r, likedByMe: r.liked });
         } catch (err) { toast(err.message); }
       });
@@ -118,6 +120,7 @@
       slides.live = room.currentPage;
       if (slides.follow) viewPage(slides.live, true);
       updateFollow();
+      updateCoach();
     }
 
     function viewPage(page, follow) {
@@ -155,11 +158,31 @@
     });
 
     let board;
+
+    // 사용 안내: 질문 보내기 → 다른 질문에 👍 (한 번씩 해 보면 끝)
+    const askedKey = 'qh-asked-' + code;
+    const likedKey = 'qh-liked-' + code;
+    let coachItems = [];
+    const flag = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+    const setFlag = (k) => { try { localStorage.setItem(k, '1'); } catch {} };
+    const embedded = window.self !== window.top;
+    function updateCoach() {
+      // 발표자 화면의 휴대폰 미리보기 안에서는, 발표자가 자료를 연 뒤에 "질문 보내기"만 안내한다 (말풍선이 겹치지 않게)
+      if (embedded) {
+        if (slides.total && !flag(askedKey)) return QHCoach.show($('text'), '여기에 질문을 적어 보내 보세요', { place: 'top' });
+        return QHCoach.clear();
+      }
+      if (!flag(askedKey)) return QHCoach.show($('text'), '궁금한 점을 적어 익명으로 보내 보세요', { place: 'top' });
+      const likeBtn = !flag(likedKey) && coachItems.length > 0 && $('list').querySelector('.like');
+      if (likeBtn) return QHCoach.show(likeBtn, '공감하는 질문엔 👍 — 많이 받은 질문이 위로 올라가요', { place: 'bottom' });
+      QHCoach.clear();
+    }
     QH.api(`/api/rooms/${code}`).then((room) => {
       document.title = `${room.title} · QuietHand`;
       $('title').textContent = room.title;
       $('code').textContent = room.code;
-      board = QH.createBoard({ code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem });
+      board = QH.createBoard({ code, listEl: $('list'), countEl: $('count'), liveEl: $('live'), sortEl: $('sort'), renderItem,
+        onRender: (items) => { coachItems = items; updateCoach(); } });
       applyRoom(room);
       board.socket.on('page', ({ page }) => {
         slides.live = page;
@@ -192,6 +215,8 @@
         });
         text.value = '';
         text.dispatchEvent(new Event('input'));
+        setFlag(askedKey);
+        updateCoach();
         toast('질문을 보냈어요 🙌');
       } catch (err) { toast(err.message); }
       $('send').disabled = false;
