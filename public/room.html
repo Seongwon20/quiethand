@@ -167,11 +167,8 @@
     const setFlag = (k) => { try { localStorage.setItem(k, '1'); } catch {} };
     const embedded = window.self !== window.top;
     function updateCoach() {
-      // 발표자 화면의 휴대폰 미리보기 안에서는, 발표자가 자료를 연 뒤에 "질문 보내기"만 안내한다 (말풍선이 겹치지 않게)
-      if (embedded) {
-        if (slides.total && !flag(askedKey)) return QHCoach.show($('text'), '여기에 질문을 적어 보내 보세요', { place: 'top' });
-        return QHCoach.clear();
-      }
+      // 발표자 화면의 휴대폰 미리보기 안에서는 발표자 화면의 시연 안내가 이 화면까지 함께 이끈다
+      if (embedded) return;
       if (!flag(askedKey)) return QHCoach.show($('text'), '궁금한 점을 적어 익명으로 보내 보세요', { place: 'top' });
       const likeBtn = !flag(likedKey) && coachItems.length > 0 && $('list').querySelector('.like');
       if (likeBtn) return QHCoach.show(likeBtn, '공감하는 질문엔 👍 — 많이 받은 질문이 위로 올라가요', { place: 'bottom' });

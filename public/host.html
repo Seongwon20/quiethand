@@ -20,9 +20,10 @@
         <p class="big-code" id="code"></p>
         <div class="url" id="url"></div>
       </div>
-      <div class="notice" id="notice">휴대폰 카메라로 QR을 찍으면 <b>바로 익명 질문</b>할 수 있어요.</div>
+      <div class="notice" id="notice">휴대폰 카메라로 QR을 찍으면 <b>바로 익명 질문</b>할&nbsp;수&nbsp;있어요.</div>
       <div class="key-note" id="key-note"></div>
       <button class="demo-toggle" id="demo-toggle" aria-pressed="false">📱 청중 화면 같이 보기</button>
+      <button class="tour-reset" id="tour-reset" type="button">🧭 시연 안내 처음부터 보기</button>
     </aside>
 
     <main>
@@ -289,7 +290,6 @@
     let pageBoard;
     function goTo(page) {
       if (page < 1 || page > slides.total + 1 || page === slides.page) return;
-      coach.moved = true; // 사용 안내 마지막 단계(페이지 넘기기) 완료
       showPage(page, pageBoard);
       // 순서대로 보내고, 보내는 동안 들어온 page 이벤트는 건너뛴다
       slides.pending += 1;
@@ -299,7 +299,9 @@
         .finally(() => { slides.pending = Math.max(0, slides.pending - 1); });
     }
 
-    // 질문 모아보기: 답변 대기 중인 질문을 추천순으로. 페이지 질문은 누르면 그 페이지로 이동
+    // 질문 모아보기: 답변 대기 중인 질문을 추천순으로.
+    // 페이지가 붙은 질문은 카드를 누르면 그 페이지로 넘어가서, 자료를 보며 답하고 거기서 [답변 완료]
+    // 페이지 없는 전체 질문은 여기서 바로 [답변 완료]
     function renderQna(items) {
       const list = $('qna-list');
       if (!list) return;
@@ -307,16 +309,17 @@
       list.innerHTML = open.length ? '' : '<li class="empty">남은 질문이 없어요 🎉</li>';
       for (const q of open) {
         const li = document.createElement('li');
-        li.className = 'q';
+        li.className = 'q' + (q.slide ? ' jumpable' : '');
         li.innerHTML = `<div class="body"><p class="text"></p><div class="meta">
-            ${q.slide ? `<button class="page-chip jump" title="p.${q.slide}로 이동">p.${q.slide} 보기 ›</button>` : '<span class="general-chip">전체 질문</span>'}
+            ${q.slide ? `<button class="page-chip jump" title="p.${q.slide}로 이동">p.${q.slide}에서 답하기 ›</button>` : '<span class="general-chip">전체 질문</span>'}
             <span>${QH.timeAgo(q.createdAt)}</span></div>
           ${hostKey ? `<div class="host-actions">
-            <button class="mini ok" data-act="answer">답변 완료</button>
+            ${q.slide ? '' : '<button class="mini ok" data-act="answer">답변 완료</button>'}
             <button class="mini danger" data-act="hide">숨기기</button></div>` : ''}</div>
           <div class="like static"><span class="thumb">👍</span><span>${q.likes}</span></div>`;
         QH.escapeText(li.querySelector('.text'), q.text);
-        li.querySelector('.jump')?.addEventListener('click', () => {
+        if (q.slide) li.addEventListener('click', (e) => {
+          if (e.target.closest('[data-act]')) return; // 숨기기는 이동하지 않음
           slides.fromQna = true;
           goTo(q.slide);
           if (!$('sort-page').hidden) $('sort-page').click(); // 그 페이지 질문만 보기
@@ -329,34 +332,95 @@
       }
     }
 
-    // 사용 안내: 샘플 자료 → 휴대폰에서 질문 → 답변 완료 → 페이지 넘기기 (지금 상태를 보고 다음 할 일 하나만 강조)
-    const coach = { items: [], moved: false, doneKey: 'qh-coach-done-' + code };
-    function updateCoach() {
-      let done = false;
-      try { done = localStorage.getItem(coach.doneKey) === '1'; } catch {}
-      if (!hostKey || done) return QHCoach.clear();
-      const visible = (el) => el && !el.closest('[hidden]');
-      if (!slides.total) {
-        if (visible($('use-sample'))) return QHCoach.show($('use-sample'), 'PDF가 없다면 샘플 자료로 시작해 보세요', { place: 'top' });
-        return QHCoach.clear();
-      }
-      if (!coach.items.length) {
-        const phone = visible($('phone-demo')) ? document.querySelector('.phone') : null;
-        return phone
-          ? QHCoach.show(phone, '이 휴대폰 화면에서 질문을 보내 보세요. 진짜 휴대폰으로 QR을 찍어도 돼요', { place: 'left', ripple: false })
-          : QHCoach.show(document.querySelector('.qr-card') || $('qr'), '휴대폰 카메라로 QR을 찍고 질문을 보내 보세요', { place: 'bottom', ripple: false });
-      }
-      if (!coach.items.some((q) => q.answered)) {
-        const btn = document.querySelector('#qna-list [data-act=answer], #list [data-act=answer]');
-        const shown = [...document.querySelectorAll('#qna-list [data-act=answer], #list [data-act=answer]')].find(visible);
-        if (shown || btn) return QHCoach.show(shown || btn, '질문에 답했다면 답변 완료를 눌러요', { place: 'bottom' });
-      }
-      if (!coach.moved && visible($('next')) && !$('next').disabled) {
-        return QHCoach.show($('next'), '넘기면 청중 화면도 같이 넘어가요', { place: 'top' });
-      }
-      try { localStorage.setItem(coach.doneKey, '1'); } catch {}
-      QHCoach.clear();
+    // 시연 전체 안내(투어): 시연 대본 순서대로 다음에 누를 곳 하나를 강조한다.
+    // 단계마다 done()이 참이 되면 다음 단계로. 휴대폰 미리보기(같은 사이트 iframe) 안 버튼도 직접 가리킨다.
+    const coach = { items: [], moved: false, idx: 0, mark: {}, startedIdx: -1, key: 'qh-tour-' + code };
+    try { coach.idx = Number(localStorage.getItem(coach.key)) || 0; } catch {}
+    const shown = (el) => el && el.isConnected && !el.closest('[hidden]') && el.getClientRects().length > 0;
+    const phoneDoc = () => {
+      if (!shown($('phone-demo'))) return null;
+      try { const d = $('phone-frame').contentDocument; return d && d.readyState !== 'loading' ? d : null; } catch { return null; }
+    };
+    const inPhone = (sel) => { const d = phoneDoc(); const el = d && d.querySelector(sel); return shown(el) ? el : null; };
+    const firstShown = (sel) => [...document.querySelectorAll(sel)].find(shown) || null;
+    const hiddenCount = () => Number($('hidden-count').textContent) || 0;
+
+    const TOUR = [
+      { text: 'PDF가 없다면 샘플 자료로 시작해 보세요', place: 'top',
+        target: () => shown($('use-sample')) && $('use-sample'), done: () => slides.total > 0 },
+      { text: '청중은 이 QR만 찍으면 로그인 없이 바로 들어와요', place: 'bottom', ripple: false, next: '다음',
+        target: () => document.querySelector('.qr-card') },
+      { text: '넘기면 오른쪽 청중 화면도 같이 넘어가요 (→ 키도 돼요)', place: 'top',
+        start: (m) => { m.page = slides.page; }, target: () => shown($('next')) && $('next'), done: (m) => slides.page !== m.page },
+      { phone: true, text: '청중은 앞 페이지를 따로 넘겨 볼 수 있어요', place: 'top',
+        target: () => inPhone('#prev:not(:disabled)') || inPhone('#next:not(:disabled)'), done: () => !!inPhone('#follow') },
+      { phone: true, text: '[따라가기]를 누르면 다시 발표자 화면으로 돌아와요', place: 'top',
+        target: () => inPhone('#follow'), done: () => !inPhone('#follow') },
+      { text: '질문을 보내 보세요. 보고 있던 페이지가 자동으로 붙어요', place: 'top',
+        start: (m) => { m.count = coach.items.length; },
+        target: () => inPhone('#text') || document.querySelector('.qr-card'), done: (m) => coach.items.length > m.count },
+      { phone: true, text: '공감하는 질문엔 👍 — 추천이 많은 질문이 위로 올라가요', place: 'top',
+        target: () => inPhone('#list .like'), done: () => coach.items.some((q) => q.likes > 0) },
+      { text: '추천을 많이 받은 질문부터 볼 수 있어요', place: 'top',
+        target: () => document.querySelector('#sort [data-sort=top]'),
+        done: () => document.querySelector('#sort [data-sort=top]').getAttribute('aria-pressed') === 'true' },
+      { text: '질문·추천·접속자·답변률이 실시간으로 바뀌어요', place: 'bottom', ripple: false, next: '다음',
+        target: () => document.querySelector('.stats') },
+      { text: '발표가 끝나면 질문을 한 화면에 모아 봐요. 청중 화면도 함께 바뀌어요', place: 'top',
+        target: () => shown($('to-qna')) && $('to-qna'), done: () => isQna(slides.page) },
+      { text: '질문을 누르면 그 페이지로 넘어가요', place: 'bottom',
+        skip: () => isQna(slides.page) && !firstShown('#qna-list .q.jumpable'),
+        target: () => firstShown('#qna-list .q.jumpable'), done: () => slides.fromQna && !isQna(slides.page) },
+      { text: '자료를 보며 답하고, 여기서 답변 완료를 눌러요', place: 'bottom',
+        target: () => firstShown('#list [data-act=answer], #qna-list [data-act=answer]'),
+        done: () => coach.items.some((q) => q.answered) },
+      { text: '질문 목록으로 돌아가면 답한 질문은 빠져 있어요', place: 'top',
+        skip: () => isQna(slides.page), target: () => shown($('back-qna')) && $('back-qna'), done: () => isQna(slides.page) },
+      { text: '발표 자료로 돌아가요', place: 'bottom',
+        target: () => shown($('back-to-slides')) && $('back-to-slides'), done: () => !isQna(slides.page) },
+      { text: '부적절한 질문은 숨겨서 청중에게 안 보이게 할 수 있어요', place: 'bottom',
+        target: () => firstShown('#list [data-act=hide]'), done: () => hiddenCount() > 0 },
+      { text: '실수로 숨겼다면 여기서 다시 보이게 할 수 있어요', place: 'top',
+        target: () => ($('hidden-box').open ? firstShown('#hidden-list .restore') : $('hidden-box').querySelector('summary')),
+        done: () => hiddenCount() === 0 },
+      { text: '시연 흐름을 모두 둘러봤어요 🎉 진짜 휴대폰으로 QR을 찍어 보세요', place: 'bottom', ripple: false, next: '끝내기',
+        target: () => document.querySelector('.qr-card') },
+    ];
+
+    function setTourIdx(i) {
+      coach.idx = i;
+      coach.mark = {};
+      coach.startedIdx = -1;
+      try { localStorage.setItem(coach.key, String(i)); } catch {}
     }
+
+    function updateCoach() {
+      if (!hostKey || !slides.viewer) return QHCoach.clear();
+      for (let guard = 0; guard < TOUR.length && coach.idx < TOUR.length; guard++) {
+        const st = TOUR[coach.idx];
+        // 휴대폰 미리보기를 닫았으면 휴대폰 안 단계는 건너뛰고, 아직 불러오는 중이면 기다린다
+        if (st.phone && shown($('phone-demo')) && !phoneDoc()) return QHCoach.clear();
+        const skip = (st.phone && !shown($('phone-demo'))) || (st.skip && st.skip());
+        if (!skip && coach.startedIdx !== coach.idx) { coach.startedIdx = coach.idx; st.start && st.start(coach.mark); }
+        if (skip || (st.done && st.done(coach.mark))) { setTourIdx(coach.idx + 1); continue; }
+        break;
+      }
+      const st = TOUR[coach.idx];
+      if (!st) return QHCoach.clear();
+      const el = st.target();
+      if (!el) return QHCoach.clear(); // 대상이 아직 안 보이면 잠시 기다림
+      QHCoach.show(el, st.text, {
+        place: st.place, ripple: st.ripple !== false, step: `${coach.idx + 1}/${TOUR.length}`,
+        next: st.next || '', onNext: () => { setTourIdx(coach.idx + 1); updateCoach(); },
+      });
+    }
+    // 휴대폰 미리보기 안에서 일어난 일(페이지 넘기기·질문 보내기 등)도 따라가도록 자주 확인
+    setInterval(updateCoach, 500);
+    $('tour-reset').addEventListener('click', () => {
+      QHCoach.turnOn();
+      setTourIdx(0);
+      updateCoach();
+    });
 
     // 상단 요약 타일과 답변 진행률
     function renderStats(items) {
