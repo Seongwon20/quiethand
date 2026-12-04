@@ -14,10 +14,11 @@ async function startServer() {
       return { type: 'blob.generate-client-token', clientToken: 'fake' };
     },
   };
-  const server = createApp({ db, blob }).listen(0);
+  const sample = { url: 'https://abc123.public.blob.vercel-storage.com/samples/sample.pdf', pages: 6 };
+  const server = createApp({ db, blob, sample }).listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://localhost:${server.address().port}`;
-  return { base, blobCalls, close: async () => { server.close(); await db.close(); } };
+  return { base, blobCalls, sample, close: async () => { server.close(); await db.close(); } };
 }
 
 module.exports = { startServer };

@@ -38,10 +38,13 @@
           <strong>발표 자료(PDF)를 올려 보세요</strong>
           <p>넘기는 페이지가 청중 화면에도 그대로 따라가고, 질문에 페이지가 붙어요.</p>
         </div>
-        <label class="btn">
-          PDF 올리기
-          <input type="file" id="pdf" accept="application/pdf" hidden>
-        </label>
+        <div class="upload-actions">
+          <button class="btn ghost" id="use-sample" type="button">샘플 자료로 체험하기</button>
+          <label class="btn">
+            PDF 올리기
+            <input type="file" id="pdf" accept="application/pdf" hidden>
+          </label>
+        </div>
         <p class="error" id="upload-msg"></p>
       </section>
 
@@ -194,6 +197,19 @@
           $('upload-msg').textContent = err.message;
           $('upload').hidden = false;
         }
+      });
+
+      // PDF가 없는 사람은 미리 준비한 샘플 발표 자료로 바로 체험
+      $('use-sample').addEventListener('click', async () => {
+        $('use-sample').disabled = true;
+        $('upload-msg').textContent = '샘플 자료를 불러오는 중…';
+        try {
+          applyRoom(await QH.api(`/api/rooms/${code}/slides/sample`, { method: 'POST', hostKey }), board);
+          $('upload-msg').textContent = '';
+        } catch (err) {
+          $('upload-msg').textContent = err.message;
+        }
+        $('use-sample').disabled = false;
       });
 
       $('prev').addEventListener('click', () => goTo(slides.page - 1));

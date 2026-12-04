@@ -138,3 +138,11 @@ test('마지막 장 다음(쪽수+1)은 질문 모아보기 페이지로 이동�
   const q = await (await ask(code, { text: '서비스 전체에 대한 질문', slide: 13 })).json();
   assert.strictEqual(q.slide, null);
 });
+
+test('샘플 자료로 체험하기는 발표자만, 준비된 샘플 주소와 쪽수로 등록된다', async () => {
+  const { code, hostKey } = await makeRoom();
+  const pick = (key) => fetch(`${base}/api/rooms/${code}/slides/sample`, { method: 'POST', headers: { 'X-Host-Key': key } });
+  assert.equal((await pick('wrong')).status, 403);
+  const info = await (await pick(hostKey)).json();
+  assert.deepEqual([info.slideCount, info.currentPage, info.slidesUrl], [6, 1, srv.sample.url]);
+});

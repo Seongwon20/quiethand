@@ -31,7 +31,11 @@ const roomInfo = (room) => ({
 });
 
 // db: { query(text, params) → rows }, blob: { handleUpload } (테스트에서 바꿔 끼움)
-function createApp({ db, blob = require('@vercel/blob/client') }) {
+// sample: PDF가 없는 사람이 바로 체험할 수 있는 샘플 발표 자료 { url, pages }
+const sampleFromEnv = () => (process.env.SAMPLE_SLIDES_URL && Number(process.env.SAMPLE_SLIDES_PAGES) > 0
+  ? { url: process.env.SAMPLE_SLIDES_URL, pages: Number(process.env.SAMPLE_SLIDES_PAGES) } : null);
+
+function createApp({ db, blob = require('@vercel/blob/client'), sample = sampleFromEnv() }) {
   const app = express();
   app.use(express.json({ limit: '10kb' }));
 
@@ -152,6 +156,17 @@ function createApp({ db, blob = require('@vercel/blob/client') }) {
       [pages, Date.now(), url.href, room.code]);
     const info = roomInfo(updated);
     res.json({ slideCount: info.slideCount, currentPage: info.currentPage, slidesVersion: info.slidesVersion, slidesUrl: info.slidesUrl });
+  }));
+
+  // 샘플 자료로 체험하기: 미리 올려 둔 샘플 PDF를 이 방의 발표 자료로 등록한다
+  app.post('/api/rooms/:code/slides/sample', withRoom, wrap(async (req, res) => {
+    const room = req.room;
+    if (!isHost(req, room)) return res.status(403).json({ error: '발표자만 고를 수 있습니다.' });
+    if (!sample) return res.status(404).json({ error: '샘플 자료가 준비되지 않았어요.' });
+    const [updated] = await db.query(
+      'UPDATE rooms SET slide_count = $1, current_page = 1, slides_version = $2, slides_url = $3 WHERE code = $4 RETURNING *',
+      [sample.pages, Date.now(), sample.url, room.code]);
+    res.json(roomInfo(updated));
   }));
 
   app.get('/api/rooms/:code/slides.pdf', withRoom, (req, res) => {

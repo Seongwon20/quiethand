@@ -344,3 +344,8 @@ button.page-chip { cursor: pointer; }
 /* 시연용 휴대폰 미리보기 안에서는 실제 휴대폰처럼 스크롤바를 숨긴다 */
 html.embedded { scrollbar-width: none; }
 html.embedded::-webkit-scrollbar { display: none; }
+
+/* 발표 자료 올리기: 샘플로 체험 + PDF 올리기 */
+.upload-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+.btn.ghost::after { content: none; }
