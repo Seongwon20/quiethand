@@ -58,3 +58,15 @@
 - 시연 리허설 (휴대폰 QR 접속)
 - 보고서 + ZIP 제출 (12/15)
 - 정리: Docker 과제 리소스는 11/30 정리 완료. 제출 후 quiethand EC2 종료 → 보안그룹 → VPC → ECR 삭제 (pictree 리소스는 건드리지 않음)
+
+## 2026-12-04 — 선봄 AI 박람회 출품용 Vercel 버전 (`vercel` 브랜치)
+- 원본(`main`, 학교 제출용)은 그대로 두고 worktree `C:\Users\SAMSUNG\projects\quiethand-vercel`에서 작업
+- 배포: https://quiethand-eight.vercel.app (Vercel 프로젝트 `quiethand`, 함수 리전 iad1)
+- 실시간: socket.io → 2초 폴링 `GET /api/rooms/:code/state`(방 정보·질문·접속자). `board.js`의 폴러가 같은 이벤트 이름(page·slides:ready 등)을 내보내서 화면 코드는 거의 그대로
+- DB: SQLite → Neon Postgres(`quiethand-db`, Free, iad1, Vercel 마켓플레이스). 테스트는 PGlite 메모리 DB
+- 발표 자료: 브라우저 → Vercel Blob(`quiethand-slides`, icn1) 직접 업로드(함수 본문 4.5MB 제한 때문), 서버는 주소·쪽수만 저장, `slides.pdf`는 Blob 주소로 302
+- 접속자 수: `presence` 테이블, 15초 안에 상태를 받아 간 탭 수
+- 넓은 화면(1280px 초과)에서는 청중 휴대폰 미리보기를 기본으로 켬
+- 첫 DB 연결이 끊기면 그 인스턴스가 계속 실패하던 문제 → 실패 시 다음 요청에서 다시 준비, 네트워크 오류는 한 번 재시도
+- 테스트 19개 통과, 배포본에서 방 만들기·PDF 업로드·페이지 동기화·질문 확인
+- 선봄 박람회: 출품 마감 12/14 24:00, 투표 12/15~21(10표 이상), 발표 12/22 → 12/22까지 배포 유지
