@@ -1,8 +1,20 @@
 {
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api" },
-    { "source": "/r/:code", "destination": "/room.html" },
-    { "source": "/h/:code", "destination": "/host.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/r/:code",
+      "destination": "/room.html"
+    },
+    {
+      "source": "/h/:code",
+      "destination": "/host.html"
+    }
+  ],
+  "regions": [
+    "iad1"
   ]
 }

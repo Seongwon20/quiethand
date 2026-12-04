@@ -39,7 +39,19 @@ const SCHEMA = `
 function createNeonDb(url) {
   const { neon } = require('@neondatabase/serverless');
   const sql = neon(url);
-  return { query: (text, params = []) => sql.query(text, params) };
+  // 연결이 잠깐 끊긴 경우(DB가 깨어나는 중 등)만 한 번 더 시도한다. SQL 오류는 그대로 던진다
+  const isNetworkError = (err) => !err.code && /fetch failed|connecting to database/i.test(err.message);
+  return {
+    async query(text, params = []) {
+      try {
+        return await sql.query(text, params);
+      } catch (err) {
+        if (!isNetworkError(err)) throw err;
+        await new Promise((r) => setTimeout(r, 300));
+        return sql.query(text, params);
+      }
+    },
+  };
 }
 
 async function createPgliteDb() {
