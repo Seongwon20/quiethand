@@ -109,11 +109,11 @@
     </section>
   </div>
 
-  <script src="/socket.io/socket.io.js"></script>
   <script src="/slides.js"></script>
   <script src="/board.js"></script>
   <script>
     const code = location.pathname.split('/').pop().toUpperCase();
+    const BLOB_CLIENT = 'https://cdn.jsdelivr.net/npm/@vercel/blob@2.9.0/client/+esm';
     const $ = (id) => document.getElementById(id);
 
     // 방을 만든 브라우저에는 키가 저장되어 있고, 다른 기기로 옮길 땐 #key=... 링크를 쓴다
@@ -175,11 +175,19 @@
           if (file.size > 30 * 1024 * 1024) throw new Error('파일은 30MB까지 올릴 수 있어요.');
           const pages = await QHSlides.countPages(file);
           $('upload-msg').textContent = `${pages}쪽 올리는 중…`;
-          const res = await fetch(`/api/rooms/${code}/slides?pages=${pages}`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/pdf', 'X-Host-Key': hostKey }, body: file,
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || '업로드에 실패했어요.');
+          // 파일은 Vercel Blob에 바로 올리고, 서버에는 주소와 쪽수만 등록한다
+          let blob;
+          try {
+            const { upload } = await import(BLOB_CLIENT);
+            blob = await upload(`rooms/${code}/slides.pdf`, file, {
+              access: 'public', contentType: 'application/pdf',
+              handleUploadUrl: `/api/rooms/${code}/slides/upload`, clientPayload: hostKey,
+            });
+          } catch (err) {
+            console.error(err);
+            throw new Error('업로드에 실패했어요. 잠시 후 다시 시도해 주세요.');
+          }
+          const data = await QH.api(`/api/rooms/${code}/slides`, { method: 'POST', body: { url: blob.url, pages }, hostKey });
           $('upload-msg').textContent = '';
           applyRoom({ slideCount: data.slideCount, currentPage: data.currentPage, slidesVersion: data.slidesVersion }, board);
         } catch (err) {
@@ -211,7 +219,7 @@
       });
 
       board.socket.on('page', ({ page }) => {
-        if (slides.pending > 0) { slides.pending -= 1; return; } // 내가 보낸 이동의 메아리
+        if (slides.pending > 0 || page === slides.page) return; // 내가 보낸 이동이 아직 처리 중
         showPage(page, board);
       });
       board.socket.on('slides:ready', (data) => applyRoom(data, board));
@@ -263,11 +271,12 @@
     function goTo(page) {
       if (page < 1 || page > slides.total + 1 || page === slides.page) return;
       showPage(page, pageBoard);
-      // 순서대로 보내고, 돌아오는 메아리는 page 이벤트에서 건너뛴다
+      // 순서대로 보내고, 보내는 동안 들어온 page 이벤트는 건너뛴다
       slides.pending += 1;
       slides.queue = slides.queue
         .then(() => QH.api(`/api/rooms/${code}/page`, { method: 'POST', body: { page }, hostKey }))
-        .catch((e) => { slides.pending = Math.max(0, slides.pending - 1); alertNote(e.message); });
+        .catch((e) => alertNote(e.message))
+        .finally(() => { slides.pending = Math.max(0, slides.pending - 1); });
     }
 
     // 질문 모아보기: 답변 대기 중인 질문을 추천순으로. 페이지 질문은 누르면 그 페이지로 이동
@@ -347,7 +356,10 @@
         board.socket.on('question:restore', loadHidden);
       }
       setupSlides(room, board);
-      try { if (localStorage.getItem('qh-demo') === '1') setDemo(true); } catch {}
+      // 시연용: 넓은 화면에서는 처음부터 청중 휴대폰 화면을 옆에 띄운다 (직접 닫으면 기억)
+      let demo = null;
+      try { demo = localStorage.getItem('qh-demo'); } catch {}
+      if (demo === '1' || (demo == null && window.innerWidth > 1280)) setDemo(true);
     }).catch(() => { $('title').textContent = '없는 방이에요'; });
   </script>
 </body>

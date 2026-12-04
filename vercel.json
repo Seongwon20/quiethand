@@ -1,0 +1,8 @@
+{
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api" },
+    { "source": "/r/:code", "destination": "/room.html" },
+    { "source": "/h/:code", "destination": "/host.html" }
+  ]
+}

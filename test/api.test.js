@@ -1,16 +1,14 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
-const { io: ioClient } = require('socket.io-client');
-const { createServer } = require('../server');
+const { startServer } = require('./helper');
 
-let server, base;
+let srv, base;
 
 before(async () => {
-  server = createServer(':memory:');
-  await new Promise((r) => server.listen(0, r));
-  base = `http://localhost:${server.address().port}`;
+  srv = await startServer();
+  base = srv.base;
 });
-after(() => { server.io.close(); server.close(); });
+after(() => srv.close());
 
 const post = (path, body, headers = {}) =>
   fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -99,21 +97,19 @@ test('숨긴 질문은 발표자만 목록으로 보고 다시 보이게 할 수
   assert.equal(after.length, 0);
 });
 
-test('새 질문과 추천이 같은 방 소켓으로 실시간 전달된다', async () => {
+test('방 상태 한 번에: 질문 목록·내 추천·접속자 수', async () => {
   const { code } = await makeRoom();
-  const sock = ioClient(base, { transports: ['websocket'] });
-  await new Promise((r) => sock.on('connect', r));
-  sock.emit('join', code);
-  await new Promise((r) => setTimeout(r, 100));
-
-  const got = new Promise((r) => sock.on('question:new', r));
-  const q = await (await post(`/api/rooms/${code}/questions`, { text: '실시간?', voterId: 'rt' })).json();
-  assert.equal((await got).id, q.id);
-
-  const upd = new Promise((r) => sock.on('question:update', r));
+  const state = (viewer, voterId = '') =>
+    fetch(`${base}/api/rooms/${code}/state?viewer=${viewer}&voterId=${voterId}`).then((r) => r.json());
+  assert.equal((await state('tab1')).presence, 1);
+  const q = await (await post(`/api/rooms/${code}/questions`, { text: '폴링?', voterId: 'rt' })).json();
   await post(`/api/questions/${q.id}/like`, { voterId: 'x' });
-  assert.equal((await upd).likes, 1);
-  sock.close();
+  const s = await state('tab2', 'x');
+  assert.equal(s.presence, 2);
+  assert.equal(s.room.code, code);
+  assert.deepEqual(s.questions.map((v) => [v.id, v.likes, v.likedByMe]), [[q.id, 1, true]]);
+  assert.equal(typeof s.questions[0].createdAt, 'number');
+  assert.equal((await fetch(`${base}/api/rooms/ZZZZZ/state`)).status, 404);
 });
 
 test('QR 코드는 SVG로 내려준다', async () => {

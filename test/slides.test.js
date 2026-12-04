@@ -1,30 +1,29 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
-const os = require('node:os');
-const fs = require('node:fs');
-const path = require('node:path');
-const { io: ioClient } = require('socket.io-client');
-const { createServer } = require('../server');
-const { createDiskStorage } = require('../storage');
+const { startServer } = require('./helper');
 
-let server, base, tmp;
-const PDF = Buffer.from('%PDF-1.4\n% QuietHand test\n');
+let srv, base;
+const blobUrl = (code) => `https://abc123.public.blob.vercel-storage.com/rooms/${code}/slides-x1y2.pdf`;
 
 before(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qh-slides-'));
-  server = createServer(':memory:', { storage: createDiskStorage(tmp) });
-  await new Promise((r) => server.listen(0, r));
-  base = `http://localhost:${server.address().port}`;
+  srv = await startServer();
+  base = srv.base;
 });
-after(() => { server.io.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(() => srv.close());
 
 const json = (r) => r.json();
 const makeRoom = () => fetch(`${base}/api/rooms`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: '발표' }),
 }).then(json);
-const upload = (code, key, body = PDF, pages = 12, type = 'application/pdf') =>
-  fetch(`${base}/api/rooms/${code}/slides?pages=${pages}`, {
-    method: 'PUT', headers: { 'Content-Type': type, 'X-Host-Key': key }, body,
+// 브라우저가 Blob에 올린 뒤 주소와 쪽수를 등록하는 단계
+const upload = (code, key, pages = 12, url = blobUrl(code)) =>
+  fetch(`${base}/api/rooms/${code}/slides`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Host-Key': key }, body: JSON.stringify({ url, pages }),
+  });
+const token = (code, clientPayload, pathname = `rooms/${code}/slides.pdf`) =>
+  fetch(`${base}/api/rooms/${code}/slides/upload`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'blob.generate-client-token', payload: { pathname, clientPayload } }),
   });
 const setPage = (code, key, page) => fetch(`${base}/api/rooms/${code}/page`, {
   method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Host-Key': key }, body: JSON.stringify({ page }),
@@ -38,27 +37,33 @@ test('자료가 없는 방은 slideCount가 null', async () => {
   assert.equal((await fetch(`${base}/api/rooms/${code}/slides.pdf`)).status, 404);
 });
 
-test('발표자만 PDF를 올릴 수 있고, 올린 파일을 내려받을 수 있다', async () => {
+test('업로드 토큰은 발표자 키와 방 경로가 맞을 때만, PDF 30MB로 제한해 발급한다', async () => {
   const { code, hostKey } = await makeRoom();
-  assert.equal((await upload(code, 'wrong')).status, 403);
-  const res = await upload(code, hostKey);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.slideCount, 12);
-  assert.equal(body.currentPage, 1);
-  const pdf = await fetch(`${base}/api/rooms/${code}/slides.pdf`);
-  assert.equal(pdf.status, 200);
-  assert.match(pdf.headers.get('content-type'), /application\/pdf/);
-  assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), PDF);
+  assert.equal((await token(code, 'wrong')).status, 400);
+  assert.equal((await token(code, hostKey, 'rooms/OTHER/slides.pdf')).status, 400);
+  assert.equal((await token(code, hostKey)).status, 200);
+  const { opts } = srv.blobCalls.at(-1);
+  assert.deepEqual(opts.allowedContentTypes, ['application/pdf']);
+  assert.equal(opts.maximumSizeInBytes, 30 * 1024 * 1024);
 });
 
-test('PDF가 아니거나 쪽수가 잘못되면 400, 30MB 초과는 413', async () => {
+test('발표자만 자료를 등록할 수 있고, slides.pdf는 올린 주소로 보낸다', async () => {
   const { code, hostKey } = await makeRoom();
-  assert.equal((await upload(code, hostKey, Buffer.from('hello'))).status, 400);
-  assert.equal((await upload(code, hostKey, PDF, 0)).status, 400);
-  assert.equal((await upload(code, hostKey, PDF, 501)).status, 400);
-  const big = Buffer.concat([PDF, Buffer.alloc(31 * 1024 * 1024)]);
-  assert.equal((await upload(code, hostKey, big)).status, 413);
+  assert.equal((await upload(code, 'wrong')).status, 403);
+  const ok = await (await upload(code, hostKey)).json();
+  assert.equal(ok.slideCount, 12);
+  const res = await fetch(`${base}/api/rooms/${code}/slides.pdf`, { redirect: 'manual' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), blobUrl(code));
+});
+
+test('쪽수가 잘못되거나 다른 곳 주소면 400', async () => {
+  const { code, hostKey } = await makeRoom();
+  assert.equal((await upload(code, hostKey, 0)).status, 400);
+  assert.equal((await upload(code, hostKey, 501)).status, 400);
+  assert.equal((await upload(code, hostKey, 3, 'https://evil.example.com/rooms/x.pdf')).status, 400);
+  assert.equal((await upload(code, hostKey, 3, blobUrl('OTHER'))).status, 400);
+  assert.equal((await upload(code, hostKey, 3, 'not a url')).status, 400);
 });
 
 test('페이지 이동은 발표자만, 범위 안에서만 되고 늦게 들어온 사람도 현재 페이지를 안다', async () => {
@@ -78,25 +83,22 @@ test('다시 올리면 버전이 바뀌고 현재 페이지는 1로 돌아간다
   const first = await (await upload(code, hostKey)).json();
   await setPage(code, hostKey, 9);
   await new Promise((r) => setTimeout(r, 5));
-  const second = await (await upload(code, hostKey, PDF, 4)).json();
+  const second = await (await upload(code, hostKey, 4)).json();
   assert.notEqual(second.slidesVersion, first.slidesVersion);
   assert.equal(second.slideCount, 4);
   assert.equal(second.currentPage, 1);
 });
 
-test('페이지 이동과 자료 업로드가 같은 방 소켓으로 전달된다', async () => {
+test('페이지 이동과 자료 업로드가 방 상태에 반영된다', async () => {
   const { code, hostKey } = await makeRoom();
-  const sock = ioClient(base, { transports: ['websocket'] });
-  await new Promise((r) => sock.on('connect', r));
-  sock.emit('join', code);
-  await new Promise((r) => setTimeout(r, 100));
-  const ready = new Promise((r) => sock.on('slides:ready', r));
+  const state = () => fetch(`${base}/api/rooms/${code}/state`).then(json);
+  const before = (await state()).room;
   await upload(code, hostKey);
-  assert.equal((await ready).slideCount, 12);
-  const moved = new Promise((r) => sock.on('page', r));
+  const ready = (await state()).room;
+  assert.equal(ready.slideCount, 12);
+  assert.notEqual(ready.slidesVersion, before.slidesVersion);
   await setPage(code, hostKey, 3);
-  assert.deepEqual(await moved, { page: 3 });
-  sock.close();
+  assert.equal((await state()).room.currentPage, 3);
 });
 
 const ask = (code, body) => fetch(`${base}/api/rooms/${code}/questions`, {
